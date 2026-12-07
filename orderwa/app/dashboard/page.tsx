@@ -271,6 +271,29 @@ const layoutFix = `
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+.oda-dashboard .dashboard-panel-stack {
+  max-width: 640px;
+}
+
+@media (min-width: 900px) {
+  .oda-dashboard .ov-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Container moja: header, tabs na content zinaanzia mstari mmoja */
+.oda-dashboard .dashboard-topbar-inner,
+.oda-dashboard .dashboard-tabs,
+.oda-dashboard .dashboard-content {
+  width: 100%;
+  max-width: 1024px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
 .oda-dashboard .ov-badge-pending { background: #fef3c7; color: #b45309; }
 .oda-dashboard .ov-badge-confirmed { background: #dbeafe; color: #1d4ed8; }
 .oda-dashboard .ov-badge-delivered { background: #dcfce7; color: #15803d; }
