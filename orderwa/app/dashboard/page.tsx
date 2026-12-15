@@ -372,7 +372,7 @@ export default function DashboardPage() {
 
   // Shop URL: domain + /store/ + slug
   const shopUrl = shop
-    ? `https://odalink.vercel.app/store/${shop.slug}`
+    ? `https://odalink.store/store/${shop.slug}`
     : "";
 
   // CHANGE 3: a shop is "not set up" until it has a name and a WhatsApp number.
