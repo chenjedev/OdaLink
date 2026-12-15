@@ -241,7 +241,7 @@ export default function InstructionsPage() {
           total,
           status: "pending",
         })
-        .select("id")
+        .select("id, total")
         .single();
 
       if (insertError) throw insertError;
@@ -265,7 +265,7 @@ export default function InstructionsPage() {
         "Bidhaa:",
         ...itemLines,
         "",
-        `Jumla: ${total.toLocaleString()} TZS`,
+        `Jumla: ${Number(order.total).toLocaleString()} TZS`,
         `Njia ya malipo: ${paymentLabel}`,
         `Jina la akaunti: ${payment.account_name || "-"}`,
         `Namba ya malipo: ${payment.account_number || "-"}`,

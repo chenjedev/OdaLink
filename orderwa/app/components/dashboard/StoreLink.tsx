@@ -15,7 +15,7 @@ export default function StoreLink({ slug, shopName }: Props) {
     setOrigin(window.location.origin);
   }, []);
 
-  const url = `${origin}/store/${slug}`;
+  const url = `${origin}/${slug}`;
 
   async function handleCopy() {
     try {

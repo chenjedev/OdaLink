@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <p>Last updated: November 2026</p>
 
       <p>
-        OdaLink (odalink.vercel.app) helps small businesses in Tanzania
+        OdaLink (odalink.store) helps small businesses in Tanzania
         receive customer orders on WhatsApp. This page explains what
         information we collect and how we use it.
       </p>

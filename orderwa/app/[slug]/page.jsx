@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
-import { supabase } from '../../../lib/supabase'
-import ProductList from '../../components/ProductList'
+import { supabase } from '../../lib/supabase'
+import ProductList from '../components/ProductList'
 
 export const dynamic = 'force-dynamic'
 

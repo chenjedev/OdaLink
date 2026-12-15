@@ -1,9 +1,20 @@
-import "./globals.css";
+import { Manrope } from 'next/font/google'
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+const manrope = Manrope({
+  subsets: ['latin'],
+  variable: '--font-manrope',
+  display: 'swap',
+  weight: ['400', '500', '600', '700', '800'],
+})
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={`${manrope.variable} antialiased`}>{children}</body>
     </html>
-  );
+  )
 }
