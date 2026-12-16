@@ -1,4 +1,6 @@
-import "./globals.css";
+import './globals.css'
+import './odalink-routes.css'
+import { Manrope } from 'next/font/google'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
