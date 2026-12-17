@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -19,8 +19,6 @@ import { supabase } from '../../lib/supabase'
 
 const cleanEmail = (email) => email.trim().toLowerCase()
 
-// CHANGE 1: inline styles for the Google button and the "or" divider,
-// so we do not have to touch your CSS file.
 const googleButtonStyle = {
   display: 'flex',
   alignItems: 'center',
@@ -81,10 +79,8 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   const [mode, setMode] = useState(
     initialMode === 'register' ? 'signup' : initialMode
   )
-  const [language, setLanguage] = useState(lang === 'sw' ? 'sw' : 'en')
+  const [language] = useState(lang === 'sw' ? 'sw' : 'en')
 
-  // CHANGE 2: signup only needs email and password now.
-  // Shop name and WhatsApp number are filled in later, in Settings.
   const [values, setValues] = useState({
     email: '',
     password: '',
@@ -95,6 +91,17 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   const [feedbackType, setFeedbackType] = useState('error')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+
+  // OTP verification
+  const [otp, setOtp] = useState('')
+  const [pendingEmail, setPendingEmail] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
 
   const t = (en, sw) => (language === 'sw' ? sw : en)
 
@@ -116,12 +123,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     .filter((item) => !item.complete)
     .map((item) => item.label)
 
+  const otpIsValid = otp.length >= 6
+
   const canSubmit =
-    mode === 'reset'
-      ? emailIsValid
-      : mode === 'signup'
-        ? missingRequirements.length === 0
-        : emailIsValid && passwordIsValid
+    mode === 'verify'
+      ? otpIsValid
+      : mode === 'reset'
+        ? emailIsValid
+        : mode === 'signup'
+          ? missingRequirements.length === 0
+          : emailIsValid && passwordIsValid
 
   function handleChange(event) {
     const { name, value } = event.currentTarget
@@ -181,15 +192,19 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
       )
     }
 
+    if (/expired|otp/i.test(message)) {
+      return t(
+        'The code is wrong or has expired. Request a new one.',
+        'Namba si sahihi au muda wake umeisha. Omba mpya.'
+      )
+    }
+
     return t(
       'Something went wrong. Please try again.',
       'Kuna hitilafu imetokea. Tafadhali jaribu tena.'
     )
   }
 
-  // CHANGE 3: Google sign-in. The browser leaves for Google and comes back
-  // through Supabase to /dashboard. This works for both login and signup:
-  // a new Google user gets an account (and an empty shop) automatically.
   async function handleGoogle() {
     if (isSubmitting) return
 
@@ -208,8 +223,6 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
         showError(friendlyError(error.message))
         setIsSubmitting(false)
       }
-      // On success the page navigates away to Google, so we keep the
-      // buttons disabled and do not reset isSubmitting here.
     } catch (error) {
       console.error('Google sign-in error:', error)
       showError(
@@ -219,6 +232,33 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
         )
       )
       setIsSubmitting(false)
+    }
+  }
+
+  async function handleResend() {
+    if (cooldown > 0 || isSubmitting || !pendingEmail) return
+    setFeedback('')
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: pendingEmail,
+      })
+
+      if (error) {
+        showError(friendlyError(error.message))
+        return
+      }
+
+      setCooldown(60)
+      showSuccess(t('A new code has been sent.', 'Namba mpya imetumwa.'))
+    } catch {
+      showError(
+        t(
+          'Could not resend. Try again.',
+          'Imeshindikana kutuma tena. Jaribu tena.'
+        )
+      )
     }
   }
 
@@ -244,8 +284,6 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
 
     try {
       if (mode === 'signup') {
-        // CHANGE 4: no name/phone sent any more. The database trigger
-        // creates an empty shop, and Settings asks for the details.
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail(values.email),
           password: values.password,
@@ -262,30 +300,44 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           return
         }
 
+        setPendingEmail(cleanEmail(values.email))
+        setOtp('')
+        setValues((current) => ({ ...current, password: '' }))
+        setCooldown(60)
+        setMode('verify')
         showSuccess(
           t(
-            'Your account request was received. Check your email to confirm your account before logging in.',
-            'Ombi la akaunti limepokelewa. Angalia email yako na uthibitishe akaunti kabla ya kuingia.'
+            'We sent a code to your email. Enter it below.',
+            'Tumetuma namba kwenye email yako. Iweke hapa chini.'
           )
         )
-
-        setValues((current) => ({
-          ...current,
-          password: '',
-        }))
-
-        setMode('login')
         return
       }
 
       if (mode === 'login') {
-        const { data, error } =
-          await supabase.auth.signInWithPassword({
-            email: cleanEmail(values.email),
-            password: values.password,
-          })
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail(values.email),
+          password: values.password,
+        })
 
         if (error) {
+          if (/email not confirmed/i.test(error.message)) {
+            const email = cleanEmail(values.email)
+            setPendingEmail(email)
+            setOtp('')
+            setValues((current) => ({ ...current, password: '' }))
+            setMode('verify')
+            await supabase.auth.resend({ type: 'signup', email })
+            setCooldown(60)
+            showSuccess(
+              t(
+                'Enter the code we just sent you.',
+                'Weka namba tuliyokutumia sasa hivi.'
+              )
+            )
+            return
+          }
+
           showError(friendlyError(error.message))
           return
         }
@@ -310,14 +362,40 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
         return
       }
 
-      if (mode === 'reset') {
-        const { error } =
-          await supabase.auth.resetPasswordForEmail(
-            cleanEmail(values.email),
-            {
-              redirectTo: `${window.location.origin}/reset-password`,
-            }
+      if (mode === 'verify') {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: pendingEmail,
+          token: otp.trim(),
+          type: 'signup',
+        })
+
+        if (error) {
+          showError(friendlyError(error.message))
+          return
+        }
+
+        if (!data.session) {
+          showError(
+            t(
+              'Verification did not complete. Try again.',
+              'Uthibitisho haujakamilika. Jaribu tena.'
+            )
           )
+          return
+        }
+
+        router.replace('/dashboard')
+        router.refresh()
+        return
+      }
+
+      if (mode === 'reset') {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          cleanEmail(values.email),
+          {
+            redirectTo: `${window.location.origin}/reset-password`,
+          }
+        )
 
         if (error) {
           showError(friendlyError(error.message))
@@ -352,6 +430,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     setFeedback('')
     setResetSent(false)
     setShowPassword(false)
+    setOtp('')
 
     setValues((current) => ({
       ...current,
@@ -360,33 +439,42 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   }
 
   const title =
-    mode === 'signup'
-      ? t('Create Account', 'Fungua Akaunti')
-      : mode === 'reset'
-        ? t('Reset password', 'Badilisha Nenosiri')
-        : t('Login', 'Ingia')
+    mode === 'verify'
+      ? t('Confirm your email', 'Thibitisha email yako')
+      : mode === 'signup'
+        ? t('Create Account', 'Fungua Akaunti')
+        : mode === 'reset'
+          ? t('Reset password', 'Badilisha Nenosiri')
+          : t('Login', 'Ingia')
 
   const description =
-    mode === 'signup'
+    mode === 'verify'
       ? t(
-          'Set up your seller account and start organizing orders.',
-          'Fungua akaunti yako ya muuzaji na anza kusimamia oda.'
+          'Enter the code sent to your email.',
+          'Weka namba iliyotumwa kwenye email yako.'
         )
-      : mode === 'reset'
+      : mode === 'signup'
         ? t(
-            'Enter your email to receive a password reset link.',
-            'Weka email yako ili upokee kiungo cha kubadilisha nenosiri.'
+            'Set up your seller account and start organizing orders.',
+            'Fungua akaunti yako ya muuzaji na anza kusimamia oda.'
           )
-        : t(
-            'Manage orders, products, and your store link.',
-            'Simamia oda, bidhaa na kiungo cha duka lako.'
-          )
+        : mode === 'reset'
+          ? t(
+              'Enter your email to receive a password reset link.',
+              'Weka email yako ili upokee kiungo cha kubadilisha nenosiri.'
+            )
+          : t(
+              'Manage orders, products, and your store link.',
+              'Simamia oda, bidhaa na kiungo cha duka lako.'
+            )
 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
       <div className="auth-card-topline">
         <span className="auth-card-icon" aria-hidden="true">
-          {mode === 'signup' ? (
+          {mode === 'verify' ? (
+            <ShieldCheck />
+          ) : mode === 'signup' ? (
             <UserRound />
           ) : mode === 'reset' ? (
             <Mail />
@@ -395,21 +483,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           )}
         </span>
 
-        <span className="auth-card-label">
-          ODALINK SELLER ACCOUNT
-        </span>
+        <span className="auth-card-label">ODALINK SELLER ACCOUNT</span>
       </div>
 
       <h1 id="auth-title" className="auth-title">
         {title}
       </h1>
 
-      <p className="auth-description">
-        {description}
-      </p>
+      <p className="auth-description">{description}</p>
 
-      {/* CHANGE 5: Google button + divider, shown on login and signup only */}
-      {mode !== 'reset' && (
+      {(mode === 'login' || mode === 'signup') && (
         <>
           <button
             type="button"
@@ -512,6 +595,54 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           </div>
         )}
 
+        {mode === 'verify' && (
+          <div className="auth-field-grid auth-field-grid-single">
+            <div className="auth-field auth-field-wide">
+              <label className="auth-label" htmlFor="auth-otp">
+                <ShieldCheck aria-hidden="true" />
+                {t('Code from your email', 'Namba kutoka kwenye email yako')}
+              </label>
+
+              <input
+                className="auth-input"
+                id="auth-otp"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={10}
+                placeholder="123456"
+                value={otp}
+                onChange={(event) => {
+                  setOtp(event.currentTarget.value.replace(/\D/g, ''))
+                  setFeedback('')
+                }}
+                required
+              />
+
+              <p className="auth-helper">
+                {t('Sent to', 'Imetumwa kwa')} {pendingEmail}
+              </p>
+            </div>
+
+            <div className="auth-form-utility">
+              <button
+                className="auth-text-button"
+                type="button"
+                onClick={handleResend}
+                disabled={cooldown > 0 || isSubmitting}
+              >
+                {cooldown > 0
+                  ? t(
+                      `Resend code in ${cooldown}s`,
+                      `Tuma tena baada ya sekunde ${cooldown}`
+                    )
+                  : t('Resend code', 'Tuma namba tena')}
+              </button>
+            </div>
+          </div>
+        )}
+
         {mode === 'reset' && (
           <div className="auth-field-grid auth-field-grid-single">
             <div className="auth-field auth-field-wide">
@@ -546,12 +677,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
               <LoaderCircle className="auth-spinner" aria-hidden="true" />
               {mode === 'signup'
                 ? t('Creating account...', 'Akaunti inafunguliwa...')
-                : mode === 'reset'
-                  ? t('Sending...', 'Inatuma...')
-                  : t('Logging in...', 'Unaingia...')}
+                : mode === 'verify'
+                  ? t('Verifying...', 'Inathibitisha...')
+                  : mode === 'reset'
+                    ? t('Sending...', 'Inatuma...')
+                    : t('Logging in...', 'Unaingia...')}
             </>
           ) : mode === 'signup' ? (
             t('Create Account', 'Fungua Akaunti')
+          ) : mode === 'verify' ? (
+            t('Verify', 'Thibitisha')
           ) : mode === 'reset' ? (
             t('Send reset link', 'Tuma kiungo')
           ) : (
@@ -599,14 +734,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
         )}
       </form>
 
-      {mode === 'reset' ? (
+      {mode === 'reset' || mode === 'verify' ? (
         <button
           className="auth-back-button"
           type="button"
-          onClick={() => changeMode('login')}
+          onClick={() => changeMode(mode === 'verify' ? 'signup' : 'login')}
         >
           <ArrowLeft aria-hidden="true" />
-          {t('Back to login', 'Rudi kuingia')}
+          {mode === 'verify'
+            ? t('Back to sign up', 'Rudi kufungua akaunti')
+            : t('Back to login', 'Rudi kuingia')}
         </button>
       ) : (
         <p className="auth-switch-copy">
