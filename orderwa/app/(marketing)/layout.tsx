@@ -1,8 +1,7 @@
 
 import type { Metadata, Viewport } from 'next'
 import { Manrope } from 'next/font/google'
-import '../globals.css'
-import '../odalink-routes.css'
+
 
 const manrope = Manrope({
   subsets: ['latin'],
