@@ -118,6 +118,11 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               Privacy Policy
             </a>
 
+     <a href="/terms" className={linkClass}>
+              Terms
+            </a>
+
+
             <a href="/#top" className={linkClass}>
               Back to top
               <ArrowUpRight size={14} />
