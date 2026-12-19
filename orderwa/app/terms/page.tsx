@@ -7,7 +7,7 @@ export const metadata = {
 };
 
 // CHANGE THIS to the email you actually monitor.
-const CONTACT_EMAIL = "devchenje@gmail.com";
+const CONTACT_EMAIL = "odalinksupport@gmail.com";
 const LAST_UPDATED = "18 December 2026";
 
 const pageStyle = {
