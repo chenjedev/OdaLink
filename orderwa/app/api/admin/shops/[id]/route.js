@@ -1,62 +1,95 @@
 import { NextResponse } from 'next/server'
-import { adminDb, requireAdmin } from '../../../../../lib/adminAuth'
+import { supabaseAdmin } from '../../../../../lib/supabaseAdmin'
+import { requireAdmin } from '../../../../../lib/adminAuth'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const DAY = 86400000
+const METHODS = ['lipa_namba', 'cash', 'other']
+
+function extendedExpiry(current) {
+  const cur = current ? new Date(current).getTime() : 0
+  const base = Number.isFinite(cur) ? Math.max(Date.now(), cur) : Date.now()
+  return new Date(base + 30 * DAY).toISOString()
+}
 
 export async function PATCH(request, { params }) {
-  const admin = await requireAdmin(request)
-  if (!admin) {
-    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
-  }
+  const auth = await requireAdmin(request)
+  if (auth.error) return NextResponse.json({ error: 'forbidden' }, { status: auth.error })
 
   const { id } = await params
-
   let body
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'bad request' }, { status: 400 })
+    return NextResponse.json({ error: 'bad_json' }, { status: 400 })
   }
 
-  const { data: shop, error: findError } = await adminDb
+  const { data: shop, error: shopError } = await supabaseAdmin
     .from('shops')
-    .select('id, expires_at')
+    .select('id, name, slug, is_active, expires_at, plan')
     .eq('id', id)
-    .maybeSingle()
+    .single()
 
-  if (findError || !shop) {
-    return NextResponse.json({ error: 'shop not found' }, { status: 404 })
+  if (shopError || !shop) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+
+  const adminEmail = auth.user.email
+  const name = shop.name || shop.slug
+
+  async function audit(action, details = {}) {
+    const { error } = await supabaseAdmin
+      .from('admin_audit')
+      .insert({ admin_email: adminEmail, action, shop_id: shop.id, shop_name: name, details })
+    if (error) console.error('audit failed', error.message)
   }
 
-  let patch
+  if (body.action === 'set_active') {
+    if (typeof body.value !== 'boolean') return NextResponse.json({ error: 'bad_value' }, { status: 400 })
+    const { error } = await supabaseAdmin.from('shops').update({ is_active: body.value }).eq('id', id)
+    if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    await audit('set_active', { value: body.value })
+    return NextResponse.json({ ok: true })
+  }
 
-  switch (body.action) {
-    case 'set_active':
-      patch = { is_active: body.value === true }
-      break
+  if (body.action === 'extend_30') {
+    const until = extendedExpiry(shop.expires_at)
+    const { error } = await supabaseAdmin.from('shops').update({ expires_at: until }).eq('id', id)
+    if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    await audit('extend_30', { until })
+    return NextResponse.json({ ok: true })
+  }
 
-    case 'extend_30': {
-      // Ongeza siku 30 kuanzia leo, au kuanzia expiry ya sasa kama bado haijaisha
-      const now = Date.now()
-      const current = shop.expires_at ? new Date(shop.expires_at).getTime() : now
-      const base = Math.max(now, current)
-      patch = { expires_at: new Date(base + 30 * DAY_MS).toISOString() }
-      break
+  if (body.action === 'set_plan') {
+    const amount = Math.round(Number(body.amount))
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      return NextResponse.json({ error: 'bad_amount' }, { status: 400 })
     }
+    const method = METHODS.includes(body.method) ? body.method : 'other'
+    const reference = String(body.reference || '').trim().slice(0, 60) || null
 
-    case 'set_plan':
-      patch = { plan: body.value === 'paid' ? 'paid' : 'trial' }
-      break
+    // 1) kumbukumbu ya malipo kwanza (ushahidi)
+    const { error: payError } = await supabaseAdmin
+      .from('payments')
+      .insert({ shop_id: shop.id, amount, method, reference, recorded_by: adminEmail })
+    if (payError) return NextResponse.json({ error: 'db' }, { status: 500 })
 
-    default:
-      return NextResponse.json({ error: 'unknown action' }, { status: 400 })
+    // 2) kisha plan (na siku 30 kama ulichagua)
+    const update = { plan: 'paid' }
+    if (body.extend) update.expires_at = extendedExpiry(shop.expires_at)
+    const { error } = await supabaseAdmin.from('shops').update(update).eq('id', id)
+    if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+
+    await audit('set_plan', { amount, method, reference, extended: !!body.extend })
+    return NextResponse.json({ ok: true })
   }
 
-  const { error } = await adminDb.from('shops').update(patch).eq('id', id)
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  if (body.action === 'add_note') {
+    const text = String(body.body || '').trim().slice(0, 500)
+    if (!text) return NextResponse.json({ error: 'empty' }, { status: 400 })
+    const { error } = await supabaseAdmin
+      .from('shop_notes')
+      .insert({ shop_id: shop.id, body: text, author: adminEmail })
+    if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    return NextResponse.json({ ok: true })
   }
 
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ error: 'unknown_action' }, { status: 400 })
 }
