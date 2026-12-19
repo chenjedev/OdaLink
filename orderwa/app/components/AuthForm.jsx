@@ -264,7 +264,17 @@ export default function AuthForm({ lang = 'en' }) {
         return
       }
 
-      router.replace('/dashboard')
+      // Admin? Mpeleke /admin. Vinginevyo /dashboard.
+      // Ukaguzi ukishindikana, rudi /dashboard (usimzuie user wa kawaida kuingia).
+      const { data: adminRow, error: adminError } = await supabase
+        .from('admins')
+        .select('user_id')
+        .eq('user_id', data.user.id)
+        .maybeSingle()
+
+      if (adminError) console.error('Admin check error:', adminError)
+
+      router.replace(adminRow ? '/admin' : '/dashboard')
       router.refresh()
     } catch (error) {
       console.error('Verify error:', error)
