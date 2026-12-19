@@ -1,53 +1,43 @@
-                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Mmiliki
-                      </dt>
+'use client'
 
-                      <dd className="mt-1 break-all text-xs font-medium text-slate-700">
-                        {shop.owner_email || '-'}
-                      </dd>
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  Store,
+  ShoppingBag,
+  Activity,
+  Clock3,
+  Search,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Power,
+  Plus,
+  CreditCard,
+  LoaderCircle,
+  ShieldCheck,
+  PackageOpen,
+  CalendarDays,
+} from 'lucide-react'
+import { supabase } from '../../lib/supabase'
 
-                      <dd className="mt-1 text-xs text-slate-500">
-                        {shop.phone || '-'}
-                      </dd>
-                    </div>
+function fmtDate(value) {
+  if (!value) return '-'
 
-                    <div>
-                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Oda zote
-                      </dt>
+  return new Date(value).toLocaleDateString('sw-TZ', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
 
-                      <dd className="mt-1 text-sm font-bold text-slate-900">
-                        {shop.orders_count}
-                      </dd>
-                    </div>
+function getExpiryInfo(value, now) {
+  if (!value) {
+    return { expired: false, days: null, label: 'Hakuna tarehe' }
+  }
 
-                    <div>
-                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Mpango
-                      </dt>
+  const expiry = new Date(value).getTime()
 
-                      <dd className="mt-1 text-xs font-semibold text-slate-700">
-                        {shop.plan}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Muda wa huduma
-                      </dt>
-
-                      <dd
-                        className={`mt-1 text-xs font-semibold ${
-                          expiry.expired
-                            ? 'text-red-600'
-                            : expiry.days !== null && expiry.days <= 7
-                              ? 'text-amber-600'
-                              : 'text-slate-700'
-                        }`}
-                      >
-                        {fmtDate(shop.expires_at)}
-                      </dd>
-
-                      <dd className="mt-1 text-[11px] text-slate-500">
-                        {expiry.label}
-                      </dd>
+  if (Number.isNaN(expiry)) {
+    return { expired: false, days: null, label: 'Tarehe haijulikani' }
+  }
