@@ -274,6 +274,8 @@ export default function AuthForm({ lang = 'en' }) {
 
       if (adminError) console.error('Admin check error:', adminError)
 
+            console.log('ADMIN CHECK', { userId: data.user.id, adminRow, adminError })
+
       router.replace(adminRow ? '/admin' : '/dashboard')
       router.refresh()
     } catch (error) {
