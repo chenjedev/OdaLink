@@ -4368,4 +4368,54 @@ body .add-product-btn:hover:not(:disabled) {
 
 .cart-continue-btn:hover {
   background: #0f766e;
+}    
+
+/* ===== OTP input  ===== */
+.otp-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.otp-box {
+  width: 46px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  color: #0f172a;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.otp-box-active {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25);
+}
+
+.otp-box-error {
+  border-color: #ef4444;
+}
+
+.otp-hidden-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px; /* inazuia iPhone kuzoom */
+  cursor: text;
+  background: transparent;
+  border: 0;
+}
+
+@media (max-width: 380px) {
+  .otp-wrap { gap: 6px; }
+  .otp-box { width: 40px; height: 50px; }
 }
