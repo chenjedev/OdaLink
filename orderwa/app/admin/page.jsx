@@ -3,223 +3,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  LayoutDashboard,
-  Store,
-  Bell,
-  MessageSquare,
-  Megaphone,
-  Link2,
-  Settings,
-  Menu,
-  X,
-  Search,
-  CheckCircle2,
-  AlertCircle,
-  Power,
-  Plus,
-  CreditCard,
-  LoaderCircle,
-  ShieldCheck,
-  ShoppingBag,
-  Activity,
-  Clock3,
-  LogOut,
-  Copy,
-  Send,
-  ExternalLink,
-  UserPlus,
-  CalendarX2,
-  PackageOpen,
-  Sun,
-  Moon,
+  LayoutDashboard, Store, Bell, MessageSquare, Megaphone, Link2, Settings, Menu, X, Search,
+  CheckCircle2, AlertCircle, Power, Plus, CreditCard, LoaderCircle, ShieldCheck, ShoppingBag,
+  Activity, Clock3, LogOut, Copy, Send, ExternalLink, UserPlus, CalendarX2, PackageOpen, Sun, Moon,
+  Wallet, History, Download, Database, Eye, RefreshCw, TrendingDown, StickyNote, Target,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { I18N, DEFAULT_TEMPLATES } from './i18n'
 
 const DAY = 86400000
 const TEMPLATE_KEY = 'odalink_admin_templates'
 const LANG_KEY = 'odalink_admin_lang'
 const THEME_KEY = 'odalink_admin_theme'
+const GOAL_KEY = 'odalink_admin_goal'
+const BACKUP_KEY = 'odalink_admin_backup'
+const GOAL_DEFAULT = 100000
 const AVATARS = ['🛍️', '👗', '👟', '🧵', '🏪', '👜', '🧢', '💄', '🧣', '👚']
-
-/* ------------------------------------------------------------------ */
-/* Tafsiri / Translations                                             */
-/* ------------------------------------------------------------------ */
-const I18N = {
-  sw: {
-    nav_overview: 'Muhtasari', nav_shops: 'Maduka', nav_notifications: 'Taarifa',
-    nav_reminders: 'Reminder', nav_broadcast: 'Ujumbe kwa wote', nav_links: 'Links muhimu', nav_settings: 'Mipangilio',
-    menu_open: 'Fungua menyu', menu_close: 'Funga menyu', menu_main: 'Menyu kuu',
-    theme_toggle: 'Badilisha mwonekano (mwanga/giza)', lang_label: 'Lugha',
-    bell_label: 'Taarifa: {n} zinazohitaji umakini',
-    st_active: 'Hai', st_expiring: 'Inakaribia kuisha', st_expired: 'Muda umeisha', st_disabled: 'Imezimwa',
-    exp_none: 'Hakuna tarehe', exp_bad: 'Tarehe haijulikani', exp_ago: 'Imeisha siku {n} zilizopita',
-    exp_today: 'Inaisha leo', exp_left: 'Siku {n} zimebaki',
-    g_morning: 'Habari za asubuhi', g_afternoon: 'Habari za mchana', g_evening: 'Habari za jioni', g_night: 'Usiku mwema',
-    boss: 'Bosi',
-    quips: [
-      'Leo ni siku nzuri ya kuuza.',
-      'Maduka yanakusubiri, mkuu.',
-      'Kahawa kwanza, dashboard baadaye. ☕',
-      'Oda hazijilipi zenyewe, ila tunajaribu.',
-      'Tuko kazini, hatuko likizo.',
-    ],
-    hero_urgent: 'Una taarifa {n} zinazohitaji umakini 👀',
-    hero_ok: 'Kila kitu kiko shwari ✨',
-    c_shops: 'Maduka', c_shops_d: 'Yote yaliyosajiliwa', c_orders: 'Oda zote', c_orders_d: 'Zilizopokelewa',
-    c_active: 'Maduka hai', c_active_d: 'Yanapokea oda', c_exp: 'Yanakaribia kuisha', c_exp_d: 'Ndani ya siku 7',
-    o_attention: 'Yanayohitaji umakini', o_attention_s: 'Kutoka kwenye data ya sasa ya maduka', o_all: 'Ona zote',
-    o_ok_t: 'Kila kitu kiko shwari', o_ok_x: 'Hakuna duka linalohitaji umakini. Kunywa chai ☕',
-    o_top: 'Maduka yenye oda nyingi', o_top_s: 'Maduka 5 ya juu',
-    o_noorders_t: 'Hakuna oda bado', o_noorders_x: 'Wauzaji wanaanza taratibu. Subiri kidogo...',
-    s_title: 'Maduka yote', s_sub: '{a} kati ya {b}', s_search_l: 'Tafuta duka kwa jina, barua pepe au simu',
-    s_search_p: 'Tafuta duka, email au simu...', s_clear: 'Futa utafutaji',
-    f_all: 'Zote', f_active: 'Hai', f_expiring: 'Yanakaribia kuisha', f_expired: 'Yameisha', f_disabled: 'Yamezimwa',
-    th_shop: 'Duka', th_owner: 'Mmiliki', th_orders: 'Oda', th_plan: 'Mpango', th_expiry: 'Muda wa huduma', th_status: 'Hali', th_actions: 'Hatua',
-    m_orders: 'ODA', m_plan: 'MPANGO', m_expiry: 'MUDA',
-    s_none_t: 'Hakuna maduka bado', s_none_x: 'Maduka yatakayojiunga yataonekana hapa.',
-    s_nores_t: 'Hatukupata kitu', s_nores_x: 'Hata darubini haikuona. Jaribu neno au kichujio kingine.', s_clearf: 'Ondoa vichujio',
-    a_disable: 'Zima', a_enable: 'Washa', a_plus: '+30 siku', a_paid: 'Paid',
-    n_title: 'Taarifa', n_sub: 'Zinatengenezwa kutoka data ya maduka. Tatizo likitatuliwa, taarifa inaondoka yenyewe.',
-    n_none_t: 'Kimya kabisa', n_none_x: 'Hakuna taarifa. Kila kitu kiko sawa.',
-    n_expired: '{name}: muda umeisha', n_soon: '{name}: inakaribia kuisha', n_new: 'Duka jipya: {name}',
-    n_new_x: 'Limejiunga {date}', n_idle: '{name}: hakuna oda bado',
-    n_idle_x: 'Limekaa zaidi ya siku 7 bila oda. Huenda anahitaji msaada.',
-    n_remind: 'Tuma reminder', n_view: 'Angalia duka',
-    r_title: 'Reminder za mkono', r_sub: 'Bonyeza WhatsApp ili kufungua mazungumzo na ujumbe tayari umeandikwa. Unabonyeza Send mwenyewe.',
-    r_due: 'Zinazohitaji', r_all: 'Maduka yote', r_none_t: 'Hakuna wa kukumbushwa', r_none_x: 'Wote wako sawa. Kazi nzuri! 🎉',
-    r_nophone: 'Hana namba ya simu', r_send: 'Tuma WhatsApp', r_bad: 'Namba haijakamilika', r_copy: 'Nakili',
-    r_tpl: 'Templates za ujumbe', r_tpl_s: 'Zinahifadhiwa kwenye browser hii. Tumia {jina}, {tarehe} na {siku}.',
-    tpl_expiring: 'Muda unakaribia kuisha', tpl_expiring_h: 'Kwa maduka yanayokaribia kuisha muda',
-    tpl_expired: 'Muda umeisha', tpl_expired_h: 'Kwa maduka ambayo muda wake umeisha',
-    tpl_welcome: 'Karibu (duka jipya)', tpl_welcome_h: 'Kuwakaribisha wauzaji wapya', r_reset: 'Rejesha ya awali',
-    r_auto: 'Reminder za kiotomatiki',
-    r_auto_1: 'Bado hazijawashwa. Zinahitaji vitu viwili ambavyo havipo bado: kazi inayoendeshwa kila siku (Vercel Cron) na njia ya kutuma (barua pepe kupitia Resend, au WhatsApp Business API).',
-    r_auto_2: 'Hatua inayofuata ni barua pepe kupitia Resend, kwa sababu tayari unaitumia kwa OTP. WhatsApp ya kiotomatiki inahitaji akaunti ya Business na idhini ya Meta.',
-    b_compose: 'Andika ujumbe', b_compose_s: 'Tumia {jina} kuweka jina la duka kwa kila mpokeaji.',
-    b_aud: 'Wapokeaji', b_all: 'Maduka yote', b_active: 'Yaliyo hai', b_expiring: 'Yanayokaribia kuisha',
-    b_expired: 'Yaliyoisha muda', b_disabled: 'Yaliyozimwa', b_msg: 'Ujumbe',
-    b_copy_n: 'Nakili namba zote', b_copy_m: 'Nakili ujumbe',
-    b_warn: 'WhatsApp haikuruhusu kutuma ujumbe kwa watu wengi kwa mkupuo bila WhatsApp Business API. Kwa sasa bonyeza kitufe cha kila mpokeaji hapa chini, au tumia namba zilizonakiliwa kutengeneza WhatsApp Broadcast List.',
-    b_rec: 'Wapokeaji ({n})', b_none_t: 'Hakuna wapokeaji', b_none_x: 'Hakuna duka linalolingana na kundi ulilochagua.', b_wa: 'WhatsApp',
-    l_site: 'Tovuti yako ya OdaLink', l_supabase: 'Database, Auth na Storage', l_vercel: 'Deploys, logs na environment variables',
-    l_github: 'Code ya OdaLink', l_resend: 'Barua pepe za OTP', l_spaceship: 'Domain na DNS', l_pesapal: 'Malipo ya mtandaoni (baadaye)',
-    t_account: 'Akaunti', t_as: 'Umeingia kama', t_out: 'Toka', t_tpl: 'Templates', t_tpl_s: 'Rejesha ujumbe wote kwa maneno ya awali.',
-    t_tpl_btn: 'Rejesha templates zote', t_about: 'Kuhusu mfumo',
-    t_b1: 'Siku za majaribio kwa duka jipya: 30 (zinabadilishwa kwenye database).',
-    t_b2: 'Kitufe cha "+30 siku" kinaongeza siku 30 kuanzia leo au kuanzia expiry ya sasa, kipi kikubwa.',
-    t_b3: 'Kuzima duka kunabadilisha hali yake tu. Kuzuia oda za wateja kunahitaji hatua inayofuata kwenye ukurasa wa duka la umma.',
-    t_hint: 'Bonyeza nembo mara 5 upate zawadi 🎁',
-    m_en_t: 'Washa duka?', m_en_d: 'Una uhakika unataka kuwasha duka "{name}"?',
-    m_dis_t: 'Zima duka?', m_dis_d: 'Duka "{name}" litawekwa kama limezimwa. Kuzuia oda za wateja bado hakujawashwa.',
-    m_cancel: 'Ghairi', m_yes_en: 'Ndiyo, washa duka', m_yes_dis: 'Ndiyo, zima duka',
-    x_load: 'Imeshindikana kupakia data. Jaribu tena.', x_net: 'Kagua intaneti kisha ujaribu tena.',
-    x_act: 'Hatua imeshindikana. Jaribu tena.', x_close: 'Funga taarifa',
-    toast_paid: 'Pesa imeingia! 💰 Duka sasa ni la kulipwa.', toast_extend: 'Siku 30 zaidi! Muuzaji atakushukuru 🙌',
-    toast_enabled: 'Duka limeamka! ☀️', toast_disabled: 'Duka limelala usingizi 😴',
-    toast_copied: 'Imenakiliwa 📋', toast_numbers: 'Namba zimenakiliwa 📋', toast_copy_fail: 'Imeshindikana kunakili. Jaribu kuchagua maandishi mwenyewe.',
-    toast_reset: 'Templates zimerejeshwa ✅', toast_party: 'Umegundua siri! 🎉 Wewe ni Bosi wa kweli.',
-    exp_word: 'siku',
-  },
-  en: {
-    nav_overview: 'Overview', nav_shops: 'Shops', nav_notifications: 'Alerts',
-    nav_reminders: 'Reminders', nav_broadcast: 'Message everyone', nav_links: 'Quick links', nav_settings: 'Settings',
-    menu_open: 'Open menu', menu_close: 'Close menu', menu_main: 'Main menu',
-    theme_toggle: 'Switch theme (light/dark)', lang_label: 'Language',
-    bell_label: 'Alerts: {n} need attention',
-    st_active: 'Active', st_expiring: 'Expiring soon', st_expired: 'Expired', st_disabled: 'Disabled',
-    exp_none: 'No date', exp_bad: 'Unknown date', exp_ago: 'Expired {n} days ago',
-    exp_today: 'Expires today', exp_left: '{n} days left',
-    g_morning: 'Good morning', g_afternoon: 'Good afternoon', g_evening: 'Good evening', g_night: 'Good night',
-    boss: 'Boss',
-    quips: [
-      "Today's a great day to sell.",
-      'The shops are waiting for you, chief.',
-      'Coffee first, dashboard later. ☕',
-      "Orders don't pay for themselves, but we're trying.",
-      "We're at work, not on holiday.",
-    ],
-    hero_urgent: '{n} alerts need your attention 👀',
-    hero_ok: 'Everything looks smooth ✨',
-    c_shops: 'Shops', c_shops_d: 'All registered', c_orders: 'Total orders', c_orders_d: 'Received so far',
-    c_active: 'Active shops', c_active_d: 'Taking orders', c_exp: 'Expiring soon', c_exp_d: 'Within 7 days',
-    o_attention: 'Needs attention', o_attention_s: 'From the current shop data', o_all: 'See all',
-    o_ok_t: 'All smooth', o_ok_x: 'No shop needs attention. Have some tea ☕',
-    o_top: 'Top shops by orders', o_top_s: 'Top 5 shops',
-    o_noorders_t: 'No orders yet', o_noorders_x: 'Sellers are warming up. Hang tight...',
-    s_title: 'All shops', s_sub: '{a} of {b}', s_search_l: 'Search shops by name, email or phone',
-    s_search_p: 'Search shop, email or phone...', s_clear: 'Clear search',
-    f_all: 'All', f_active: 'Active', f_expiring: 'Expiring soon', f_expired: 'Expired', f_disabled: 'Disabled',
-    th_shop: 'Shop', th_owner: 'Owner', th_orders: 'Orders', th_plan: 'Plan', th_expiry: 'Service until', th_status: 'Status', th_actions: 'Actions',
-    m_orders: 'ORDERS', m_plan: 'PLAN', m_expiry: 'EXPIRES',
-    s_none_t: 'No shops yet', s_none_x: 'Shops that join will show up here.',
-    s_nores_t: 'Found nothing', s_nores_x: "Even the magnifying glass came up empty. Try another word or filter.", s_clearf: 'Clear filters',
-    a_disable: 'Disable', a_enable: 'Enable', a_plus: '+30 days', a_paid: 'Paid',
-    n_title: 'Alerts', n_sub: 'Built from shop data. Once an issue is fixed, its alert disappears on its own.',
-    n_none_t: 'Total silence', n_none_x: 'No alerts. Everything is fine.',
-    n_expired: '{name}: expired', n_soon: '{name}: expiring soon', n_new: 'New shop: {name}',
-    n_new_x: 'Joined {date}', n_idle: '{name}: no orders yet',
-    n_idle_x: 'Over 7 days without an order. They may need help.',
-    n_remind: 'Send reminder', n_view: 'View shop',
-    r_title: 'Manual reminders', r_sub: 'Tap WhatsApp to open a chat with the message already written. You press Send yourself.',
-    r_due: 'Need one', r_all: 'All shops', r_none_t: 'Nobody to remind', r_none_x: 'Everyone is fine. Nice work! 🎉',
-    r_nophone: 'No phone number', r_send: 'Send on WhatsApp', r_bad: 'Incomplete number', r_copy: 'Copy',
-    r_tpl: 'Message templates', r_tpl_s: 'Saved in this browser. Use {jina} (name), {tarehe} (date) and {siku} (days).',
-    tpl_expiring: 'Expiring soon', tpl_expiring_h: 'For shops close to expiring',
-    tpl_expired: 'Expired', tpl_expired_h: 'For shops whose time has run out',
-    tpl_welcome: 'Welcome (new shop)', tpl_welcome_h: 'To welcome new sellers', r_reset: 'Restore default',
-    r_auto: 'Automatic reminders',
-    r_auto_1: "Not switched on yet. They need two things that don't exist yet: a job that runs daily (Vercel Cron) and a way to send (email via Resend, or the WhatsApp Business API).",
-    r_auto_2: "The next step is email via Resend, since you already use it for OTP. Automatic WhatsApp needs a Business account and Meta's approval.",
-    b_compose: 'Write a message', b_compose_s: 'Use {jina} to insert each recipient\'s shop name.',
-    b_aud: 'Recipients', b_all: 'All shops', b_active: 'Active ones', b_expiring: 'Expiring soon',
-    b_expired: 'Expired ones', b_disabled: 'Disabled ones', b_msg: 'Message',
-    b_copy_n: 'Copy all numbers', b_copy_m: 'Copy message',
-    b_warn: 'WhatsApp does not let you message many people at once without the WhatsApp Business API. For now, tap each recipient below, or use the copied numbers to build a WhatsApp Broadcast List.',
-    b_rec: 'Recipients ({n})', b_none_t: 'No recipients', b_none_x: 'No shop matches the group you picked.', b_wa: 'WhatsApp',
-    l_site: 'Your OdaLink website', l_supabase: 'Database, Auth and Storage', l_vercel: 'Deploys, logs and environment variables',
-    l_github: 'OdaLink code', l_resend: 'OTP emails', l_spaceship: 'Domain and DNS', l_pesapal: 'Online payments (later)',
-    t_account: 'Account', t_as: 'Signed in as', t_out: 'Sign out', t_tpl: 'Templates', t_tpl_s: 'Restore every message to its original wording.',
-    t_tpl_btn: 'Restore all templates', t_about: 'About the system',
-    t_b1: 'Trial days for a new shop: 30 (changed in the database).',
-    t_b2: 'The "+30 days" button adds 30 days from today or from the current expiry, whichever is later.',
-    t_b3: 'Disabling a shop only changes its status. Blocking customer orders needs the next step on the public shop page.',
-    t_hint: 'Tap the logo 5 times for a surprise 🎁',
-    m_en_t: 'Enable shop?', m_en_d: 'Are you sure you want to enable "{name}"?',
-    m_dis_t: 'Disable shop?', m_dis_d: '"{name}" will be marked as disabled. Blocking customer orders is not switched on yet.',
-    m_cancel: 'Cancel', m_yes_en: 'Yes, enable shop', m_yes_dis: 'Yes, disable shop',
-    x_load: 'Could not load data. Please try again.', x_net: 'Check your internet and try again.',
-    x_act: 'That did not work. Please try again.', x_close: 'Dismiss',
-    toast_paid: 'Cha-ching! 💰 The shop is now on a paid plan.', toast_extend: '30 more days! The seller will love you 🙌',
-    toast_enabled: 'The shop is awake! ☀️', toast_disabled: 'The shop is taking a nap 😴',
-    toast_copied: 'Copied 📋', toast_numbers: 'Numbers copied 📋', toast_copy_fail: 'Could not copy. Try selecting the text yourself.',
-    toast_reset: 'Templates restored ✅', toast_party: "You found the secret! 🎉 A true Boss.",
-    exp_word: 'days',
-  },
-}
-
-const DEFAULT_TEMPLATES = {
-  sw: {
-    expiring: 'Habari {jina}, muda wa huduma yako ya OdaLink unaisha {tarehe} ({siku}). Ili duka lako liendelee kupokea oda bila kikwazo, tafadhali tuandikie hapa upate maelekezo ya malipo. Asante!',
-    expired: 'Habari {jina}, muda wa huduma yako ya OdaLink uliisha {tarehe}. Duka lako linaweza kusimama kupokea oda hadi ufanye malipo. Tuandikie hapa tukusaidie kuliwasha tena. Asante!',
-    welcome: 'Karibu OdaLink, {jina}! Duka lako sasa liko tayari. Ukihitaji msaada wowote wa kuweka bidhaa au kupokea oda, tuandikie hapa wakati wowote.',
-    broadcast: 'Habari {jina}, tuna taarifa mpya kutoka OdaLink: ',
-  },
-  en: {
-    expiring: 'Hi {jina}, your OdaLink service ends on {tarehe} ({siku}). To keep your shop taking orders without interruption, please message us here for payment instructions. Thank you!',
-    expired: 'Hi {jina}, your OdaLink service ended on {tarehe}. Your shop may stop taking orders until payment is made. Message us here and we will help you switch it back on. Thank you!',
-    welcome: 'Welcome to OdaLink, {jina}! Your shop is ready. If you need any help adding products or receiving orders, message us here any time.',
-    broadcast: 'Hi {jina}, we have news from OdaLink: ',
-  },
-}
-
+const EMPTY_EXTRA = { payments: [], audit: [], ordersByDay: [], shopsByWeek: [], lastOrder: {} }
 const TEMPLATE_IDS = ['expiring', 'expired', 'welcome']
 
 const NAV = [
   { id: 'overview', icon: LayoutDashboard },
   { id: 'shops', icon: Store },
+  { id: 'payments', icon: Wallet },
   { id: 'notifications', icon: Bell },
   { id: 'reminders', icon: MessageSquare },
   { id: 'broadcast', icon: Megaphone },
+  { id: 'activity', icon: History },
   { id: 'links', icon: Link2 },
   { id: 'settings', icon: Settings },
 ]
@@ -235,7 +45,7 @@ const LINKS = [
 ]
 
 /* ------------------------------------------------------------------ */
-/* CSS: dark mode (kwa kubadilisha rangi za Tailwind) + animations      */
+/* CSS: dark mode (kubadilisha rangi za Tailwind) + animations          */
 /* ------------------------------------------------------------------ */
 const CSS = `
 .odl-dark{color-scheme:dark;
@@ -246,25 +56,29 @@ const CSS = `
 --color-red-50:#3b1418;--color-red-100:#4c1a1f;--color-red-200:#7f1d1d;
 --color-amber-50:#33260a;--color-amber-100:#4a350c;--color-amber-200:#78490f;
 --color-blue-50:#0e2440;--color-violet-50:#241b47}
+.odl-dark .text-white{color:#fff}
 .odl-dark .text-emerald-700,.odl-dark .text-emerald-600{color:#6ee7b7}
 .odl-dark .text-red-700,.odl-dark .text-red-600{color:#fca5a5}
 .odl-dark .text-amber-700,.odl-dark .text-amber-600,.odl-dark .text-amber-800{color:#fcd34d}
 .odl-dark .text-blue-600{color:#93c5fd}.odl-dark .text-violet-600{color:#c4b5fd}
-.odl-dark .bg-emerald-600 .text-emerald-600,.odl-dark .bg-emerald-600.text-white{color:#fff}
 @keyframes odl-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes odl-pop{from{opacity:0;transform:scale(.9) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes odl-slide{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
 @keyframes odl-ring{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-14deg)}30%{transform:rotate(10deg)}40%{transform:rotate(-8deg)}50%{transform:rotate(4deg)}}
 @keyframes odl-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes odl-wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+@keyframes odl-float{0%,100%{transform:translate(0,0)}50%{transform:translate(14px,-16px)}}
 @keyframes odl-fall{from{transform:translateY(-8vh) rotate(0);opacity:1}to{transform:translateY(108vh) rotate(720deg);opacity:.9}}
 @keyframes odl-glow{0%,100%{box-shadow:0 0 0 0 rgb(16 185 129 / .5)}50%{box-shadow:0 0 0 7px rgb(16 185 129 / 0)}}
 @media (prefers-reduced-motion:no-preference){
 .odl-view{animation:odl-in .35s ease both}
 .odl-item{animation:odl-in .45s ease both}
 .odl-pop{animation:odl-pop .25s ease-out both}
+.odl-slide{animation:odl-slide .3s ease-out both}
 .odl-ring{animation:odl-ring 2.6s ease-in-out infinite;transform-origin:top center}
 .odl-bounce{animation:odl-bounce 1.8s ease-in-out infinite}
 .odl-wave{display:inline-block;animation:odl-wave 2.4s ease-in-out infinite;transform-origin:70% 70%}
+.odl-blob{animation:odl-float 7s ease-in-out infinite}
 .odl-glow{animation:odl-glow 2s ease-out infinite}
 .odl-confetti{position:fixed;top:0;animation:odl-fall var(--d) linear var(--delay) forwards}
 .odl-lift{transition:transform .2s ease,box-shadow .2s ease}
@@ -273,6 +87,7 @@ const CSS = `
 .odl-tap:active{transform:scale(.95)}
 .odl-avatar{transition:transform .25s ease}
 .odl-row:hover .odl-avatar{transform:rotate(-10deg) scale(1.15)}
+.odl-bar{transition:height .5s cubic-bezier(.2,.8,.2,1)}
 }
 `
 
@@ -290,28 +105,34 @@ function makeT(lang) {
   }
 }
 
+const locale = (lang) => (lang === 'sw' ? 'sw-TZ' : 'en-GB')
+
 function fmtDate(value, lang) {
   if (!value) return '-'
-  return new Date(value).toLocaleDateString(lang === 'sw' ? 'sw-TZ' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  return new Date(value).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+function fmtShort(value, lang) {
+  if (!value) return '-'
+  return new Date(value).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' })
+}
+
+function fmtDateTime(value, lang) {
+  if (!value) return '-'
+  return new Date(value).toLocaleString(locale(lang), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+const fmtMoney = (n) => `${Math.round(Number(n) || 0).toLocaleString('en-US')} TSh`
 
 function getExpiryInfo(value, now, t) {
   if (!value) return { expired: false, days: null, label: t('exp_none') }
-
   const expiry = new Date(value).getTime()
   if (Number.isNaN(expiry)) return { expired: false, days: null, label: t('exp_bad') }
-
   const diff = expiry - now
-
   if (diff < 0) {
     const days = Math.ceil(Math.abs(diff) / DAY)
     return { expired: true, days, label: t('exp_ago', { n: days }) }
   }
-
   const days = Math.ceil(diff / DAY)
   return { expired: false, days, label: days === 0 ? t('exp_today') : t('exp_left', { n: days }) }
 }
@@ -320,7 +141,6 @@ function getStatus(shop, expiry, t) {
   let type = 'active'
   let className = 'bg-emerald-50 text-emerald-700 ring-emerald-200'
   let dot = 'bg-emerald-500'
-
   if (!shop.is_active) {
     type = 'disabled'
     className = 'bg-slate-100 text-slate-600 ring-slate-200'
@@ -334,8 +154,15 @@ function getStatus(shop, expiry, t) {
     className = 'bg-amber-50 text-amber-700 ring-amber-200'
     dot = 'bg-amber-500'
   }
-
   return { type, label: t(`st_${type}`), className, dot }
+}
+
+// Afya ya duka kulingana na oda ya mwisho
+function getHealth(lastDays) {
+  if (lastDays === null) return 'ghost'
+  if (lastDays <= 3) return 'hot'
+  if (lastDays <= 10) return 'ok'
+  return 'sleepy'
 }
 
 const shopName = (shop) => shop.name || `/${shop.slug}`
@@ -367,7 +194,25 @@ function fillTemplate(text, shop) {
     .replaceAll('{siku}', shop.expiry.label.toLowerCase())
 }
 
-function buildNotifications(shops, now, t) {
+// CSV inayofunguka vizuri kwenye Excel (BOM) na inayolinda dhidi ya formula injection.
+function downloadCsv(filename, rows) {
+  const esc = (v) => {
+    let s = String(v ?? '')
+    if (/^[=+\-@]/.test(s)) s = `'${s}`
+    return `"${s.replaceAll('"', '""')}"`
+  }
+  const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+function buildNotifications(shops, now, t, lang) {
   const list = []
 
   for (const shop of shops) {
@@ -381,21 +226,34 @@ function buildNotifications(shops, now, t) {
 
     const created = shop.created_at ? new Date(shop.created_at).getTime() : 0
     if (created && now - created <= 7 * DAY) {
-      list.push({ id: `new-${shop.id}`, severity: 'blue', icon: UserPlus, title: t('n_new', { name }), text: t('n_new_x', { date: fmtDate(shop.created_at, t('exp_word') === 'siku' ? 'sw' : 'en') }), shop, due: false })
+      list.push({ id: `new-${shop.id}`, severity: 'blue', icon: UserPlus, title: t('n_new', { name }), text: t('n_new_x', { date: fmtDate(shop.created_at, lang) }), shop, due: false })
     } else if (created && shop.is_active && shop.orders_count === 0 && now - created > 7 * DAY) {
       list.push({ id: `idle-${shop.id}`, severity: 'slate', icon: PackageOpen, title: t('n_idle', { name }), text: t('n_idle_x'), shop, due: false })
     }
+
+    // Anaelekea kuondoka: alikuwa anaagiza, sasa kimya zaidi ya siku 10
+    if (shop.is_active && shop.status.type !== 'expired' && shop.orders_count > 0 && shop.lastDays !== null && shop.lastDays > 10) {
+      list.push({ id: `churn-${shop.id}`, severity: 'violet', icon: TrendingDown, title: t('n_churn', { name, n: shop.lastDays }), text: t('n_churn_x'), shop, due: false })
+    }
   }
 
-  const order = { red: 0, amber: 1, blue: 2, slate: 3 }
+  const order = { red: 0, amber: 1, violet: 2, blue: 3, slate: 4 }
   return list.sort((a, b) => order[a.severity] - order[b.severity])
 }
 
 const SEVERITY = {
   red: 'bg-red-50 text-red-600',
   amber: 'bg-amber-50 text-amber-600',
+  violet: 'bg-violet-50 text-violet-600',
   blue: 'bg-blue-50 text-blue-600',
   slate: 'bg-slate-100 text-slate-500',
+}
+
+const HEALTH = {
+  hot: 'bg-emerald-50 text-emerald-700',
+  ok: 'bg-blue-50 text-blue-600',
+  sleepy: 'bg-amber-50 text-amber-700',
+  ghost: 'bg-slate-100 text-slate-600',
 }
 
 /* ------------------------------------------------------------------ */
@@ -410,6 +268,14 @@ function StatusBadge({ status }) {
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${status.className}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${status.dot} ${status.type === 'active' ? 'odl-glow' : ''}`} />
       {status.label}
+    </span>
+  )
+}
+
+function HealthBadge({ health, t }) {
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${HEALTH[health]}`}>
+      {t(`h_${health}`)}
     </span>
   )
 }
@@ -445,18 +311,12 @@ function CountUp({ value }) {
   return <>{shown.toLocaleString('en-US')}</>
 }
 
-function SummaryCard({ title, value, description, icon: Icon, color, delay }) {
-  const colors = {
-    emerald: 'bg-emerald-50 text-emerald-600',
-    blue: 'bg-blue-50 text-blue-600',
-    violet: 'bg-violet-50 text-violet-600',
-    amber: 'bg-amber-50 text-amber-600',
-  }
+function SummaryCard({ title, value, description, icon: Icon, gradient, delay }) {
   return (
     <div className="odl-item odl-lift rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{title}</p>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${colors[color]}`}>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm" style={{ background: gradient }}>
           <Icon size={19} />
         </div>
       </div>
@@ -464,6 +324,67 @@ function SummaryCard({ title, value, description, icon: Icon, color, delay }) {
         <CountUp value={value} />
       </p>
       <p className="mt-1 text-xs text-slate-500">{description}</p>
+    </div>
+  )
+}
+
+// Grafu ya nguzo bila library: bonyeza au pitisha kipanya uone thamani ya siku/wiki.
+function MiniBars({ data, labelFor, unit, activeClass, loadingText }) {
+  const [hover, setHover] = useState(null)
+
+  if (!data || data.length === 0) {
+    return <div className="flex h-40 items-center justify-center text-xs text-slate-400">{loadingText}</div>
+  }
+
+  const max = Math.max(1, ...data.map((d) => d.value))
+  const shown = hover ?? data.length - 1
+  const total = data.reduce((s, d) => s + d.value, 0)
+
+  return (
+    <div className="p-5">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-3xl font-bold tracking-tight">{data[shown].value}</p>
+          <p className="text-xs text-slate-500">{unit} · {labelFor(data[shown])}</p>
+        </div>
+        <p className="text-xs font-semibold text-slate-400">Σ {total}</p>
+      </div>
+      <div className="flex h-32 items-end gap-1" onMouseLeave={() => setHover(null)}>
+        {data.map((d, i) => (
+          <button
+            key={d.date}
+            type="button"
+            aria-label={`${labelFor(d)}: ${d.value} ${unit}`}
+            onMouseEnter={() => setHover(i)}
+            onFocus={() => setHover(i)}
+            onClick={() => setHover(i)}
+            className="flex h-full min-w-0 flex-1 items-end rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <span
+              className={`odl-bar block w-full rounded-t-md ${i === shown ? activeClass : 'bg-slate-200'}`}
+              style={{ height: `${Math.max(4, (d.value / max) * 100)}%` }}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function GoalRing({ pct }) {
+  const r = 44
+  const c = 2 * Math.PI * r
+  const p = Math.min(Math.max(pct, 0), 100)
+  return (
+    <div className="relative h-28 w-28 shrink-0">
+      <svg viewBox="0 0 110 110" className="h-28 w-28 -rotate-90" aria-hidden="true">
+        <circle cx="55" cy="55" r={r} fill="none" strokeWidth="11" className="stroke-slate-200" />
+        <circle
+          cx="55" cy="55" r={r} fill="none" strokeWidth="11" strokeLinecap="round" stroke="#10b981"
+          strokeDasharray={c} strokeDashoffset={c - (c * p) / 100} style={{ transition: 'stroke-dashoffset .8s ease' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center text-xl font-bold">{Math.round(pct)}%</div>
     </div>
   )
 }
@@ -523,7 +444,13 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
-        <button type="button" onClick={onLogo} aria-label="OdaLink" className="odl-tap flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+        <button
+          type="button"
+          onClick={onLogo}
+          aria-label="OdaLink"
+          className="odl-tap flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          style={{ background: 'linear-gradient(135deg,#10b981,#0d9488)' }}
+        >
           <ShieldCheck size={19} />
         </button>
         <div>
@@ -566,12 +493,18 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
   )
 }
 
-function ShopActions({ shop, busy, onToggle, onAction, t }) {
+function ShopActions({ shop, busy, onToggle, onAction, onPay, onOpen, t }) {
   const locked = !!busy
   const is = (key) => busy?.id === shop.id && busy.key === key
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {onOpen && (
+        <ActionButton disabled={locked} onClick={() => onOpen(shop)}>
+          <Eye size={14} />
+          {t('a_view')}
+        </ActionButton>
+      )}
       <ActionButton variant={shop.is_active ? 'danger' : 'primary'} disabled={locked} loading={is('set_active')} onClick={() => onToggle(shop)}>
         <Power size={14} />
         {shop.is_active ? t('a_disable') : t('a_enable')}
@@ -580,7 +513,8 @@ function ShopActions({ shop, busy, onToggle, onAction, t }) {
         <Plus size={14} />
         {t('a_plus')}
       </ActionButton>
-      <ActionButton variant="primary" disabled={locked || shop.plan === 'paid'} loading={is('set_plan')} onClick={() => onAction(shop.id, { action: 'set_plan', value: 'paid' })}>
+      {/* Haizimwi kwa duka la "paid": malipo ya kila mwezi pia yanarekodiwa */}
+      <ActionButton variant="primary" disabled={locked} loading={is('set_plan')} onClick={() => onPay(shop)}>
         <CreditCard size={14} />
         {t('a_paid')}
       </ActionButton>
@@ -589,6 +523,11 @@ function ShopActions({ shop, busy, onToggle, onAction, t }) {
 }
 
 const stagger = (i) => ({ animationDelay: `${Math.min(i, 10) * 45}ms` })
+
+const inputClass =
+  'h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
+const textareaClass =
+  'w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
 
 /* ------------------------------------------------------------------ */
 /* Ukurasa mkuu                                                         */
@@ -602,8 +541,10 @@ export default function AdminPage() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   const [shops, setShops] = useState([])
+  const [extra, setExtra] = useState(EMPTY_EXTRA)
   const [now, setNow] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [busy, setBusy] = useState(null)
   const [adminEmail, setAdminEmail] = useState('')
 
@@ -617,6 +558,23 @@ export default function AdminPage() {
   const [templates, setTemplates] = useState(DEFAULT_TEMPLATES.sw)
   const [reminderScope, setReminderScope] = useState('due')
   const [audience, setAudience] = useState('all')
+
+  // Drawer ya duka
+  const [drawerId, setDrawerId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailTick, setDetailTick] = useState(0)
+  const [noteText, setNoteText] = useState('')
+
+  // Malipo
+  const [payShop, setPayShop] = useState(null)
+  const [payForm, setPayForm] = useState({ amount: '', reference: '', method: 'lipa_namba', extend: true })
+  const [payError, setPayError] = useState('')
+
+  // Lengo la mwezi na backup
+  const [goal, setGoal] = useState(GOAL_DEFAULT)
+  const [goalDraft, setGoalDraft] = useState(null)
+  const [backupAt, setBackupAt] = useState(null)
 
   const cancelRef = useRef(null)
   const confettiTimer = useRef(null)
@@ -666,11 +624,30 @@ export default function AdminPage() {
     }
   }, [getToken, router, notify, t])
 
+  // Data ya ziada (malipo, historia, grafu). Ikishindwa, dashboard bado inafanya kazi.
+  const loadExtra = useCallback(async () => {
+    const token = await getToken()
+    if (!token) return
+    try {
+      const res = await fetch('/api/admin/data', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+      if (res.ok) setExtra({ ...EMPTY_EXTRA, ...(await res.json()) })
+    } catch {
+      // kimya: grafu zitaonyesha "inapakia"
+    }
+  }, [getToken])
+
   useEffect(() => {
     load()
   }, [load])
 
-  // Lugha na mwonekano vilivyohifadhiwa
+  useEffect(() => {
+    loadExtra()
+  }, [loadExtra])
+
+  // Mipangilio iliyohifadhiwa kwenye browser
   useEffect(() => {
     try {
       const savedLang = localStorage.getItem(LANG_KEY)
@@ -679,6 +656,11 @@ export default function AdminPage() {
       const savedTheme = localStorage.getItem(THEME_KEY)
       if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
       else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark')
+
+      const savedGoal = Number(localStorage.getItem(GOAL_KEY))
+      if (savedGoal > 0) setGoal(savedGoal)
+
+      setBackupAt(localStorage.getItem(BACKUP_KEY))
     } catch {
       // hifadhi ya browser imezuiwa
     }
@@ -699,6 +681,35 @@ export default function AdminPage() {
     }
   }, [lang])
 
+  // Maelezo ya duka linapofunguliwa kwenye drawer
+  useEffect(() => {
+    if (!drawerId) {
+      setDetail(null)
+      return
+    }
+    let cancelled = false
+
+    ;(async () => {
+      setDetailLoading(true)
+      try {
+        const token = await getToken()
+        const res = await fetch(`/api/admin/data?shop_id=${encodeURIComponent(drawerId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        })
+        if (!cancelled && res.ok) setDetail(await res.json())
+      } catch {
+        // drawer itaonyesha tupu
+      } finally {
+        if (!cancelled) setDetailLoading(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [drawerId, detailTick, getToken])
+
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(null), 4000)
@@ -710,19 +721,21 @@ export default function AdminPage() {
   }, [])
 
   useEffect(() => {
-    if (!confirmShop && !menuOpen) return
+    if (!confirmShop && !menuOpen && !drawerId && !payShop) return
 
     if (confirmShop) cancelRef.current?.focus()
 
     function onKey(event) {
       if (event.key !== 'Escape') return
-      setConfirmShop(null)
-      setMenuOpen(false)
+      if (payShop) setPayShop(null)
+      else if (confirmShop) setConfirmShop(null)
+      else if (drawerId) setDrawerId(null)
+      else setMenuOpen(false)
     }
 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [confirmShop, menuOpen])
+  }, [confirmShop, menuOpen, drawerId, payShop])
 
   function changeLang(code) {
     setLang(code)
@@ -777,9 +790,20 @@ export default function AdminPage() {
     }
   }
 
+  async function refreshAll() {
+    if (refreshing) return
+    setRefreshing(true)
+    await Promise.all([load(), loadExtra()])
+    setDetailTick((n) => n + 1)
+    setRefreshing(false)
+    notify('success', t('toast_refreshed'))
+  }
+
+  // Inarudisha true ikifanikiwa (modal au fomu inajua kujifunga)
   async function act(id, payload) {
-    if (busy) return
+    if (busy) return false
     setBusy({ id, key: payload.action })
+    let ok = false
 
     try {
       const token = await getToken()
@@ -795,13 +819,17 @@ export default function AdminPage() {
       if (!res.ok) {
         notify('error', t('x_act'))
       } else {
-        await load()
+        ok = true
+        await Promise.all([load(), loadExtra()])
+        setDetailTick((n) => n + 1)
 
         if (payload.action === 'set_plan') {
           notify('success', t('toast_paid'))
           fireConfetti(false)
         } else if (payload.action === 'extend_30') {
           notify('success', t('toast_extend'))
+        } else if (payload.action === 'add_note') {
+          notify('success', t('toast_note'))
         } else {
           notify('success', t(payload.value ? 'toast_enabled' : 'toast_disabled'))
         }
@@ -811,6 +839,8 @@ export default function AdminPage() {
     } finally {
       setBusy(null)
     }
+
+    return ok
   }
 
   function toggleActive(shop) {
@@ -829,6 +859,37 @@ export default function AdminPage() {
     const { shop, next } = confirmShop
     setConfirmShop(null)
     act(shop.id, { action: 'set_active', value: next })
+  }
+
+  function openPay(shop) {
+    setPayForm({ amount: '', reference: '', method: 'lipa_namba', extend: true })
+    setPayError('')
+    setPayShop(shop)
+  }
+
+  async function submitPay() {
+    if (!payShop) return
+    const amount = Number(String(payForm.amount).replace(/[^\d]/g, ''))
+    if (!(amount > 0)) {
+      setPayError(t('p_bad'))
+      return
+    }
+    const ok = await act(payShop.id, {
+      action: 'set_plan',
+      value: 'paid',
+      amount,
+      reference: payForm.reference,
+      method: payForm.method,
+      extend: payForm.extend,
+    })
+    if (ok) setPayShop(null)
+  }
+
+  async function addNote() {
+    const body = noteText.trim()
+    if (!body || !drawerId) return
+    const ok = await act(drawerId, { action: 'add_note', body })
+    if (ok) setNoteText('')
   }
 
   function updateTemplate(id, text) {
@@ -850,6 +911,30 @@ export default function AdminPage() {
     }
   }
 
+  function saveGoal() {
+    const value = Number(String(goalDraft).replace(/[^\d]/g, ''))
+    if (value > 0) {
+      setGoal(value)
+      try {
+        localStorage.setItem(GOAL_KEY, String(value))
+      } catch {
+        // hakuna cha kufanya
+      }
+    }
+    setGoalDraft(null)
+  }
+
+  function markBackup() {
+    const iso = new Date().toISOString()
+    setBackupAt(iso)
+    try {
+      localStorage.setItem(BACKUP_KEY, iso)
+    } catch {
+      // hakuna cha kufanya
+    }
+    notify('success', t('toast_backup'))
+  }
+
   async function signOut() {
     await supabase.auth.signOut()
     router.replace('/')
@@ -862,24 +947,30 @@ export default function AdminPage() {
   }
 
   function openShop(shop) {
-    setSearch(shopName(shop))
-    setActiveFilter('all')
-    selectView('shops')
+    setDrawerId(shop.id)
   }
 
   const list = useMemo(
     () =>
       shops.map((shop) => {
         const expiry = getExpiryInfo(shop.expires_at, now, t)
+        const lastOrderAt = extra.lastOrder?.[shop.id] || null
+        const lastDays = lastOrderAt ? Math.max(0, Math.floor((now - new Date(lastOrderAt).getTime()) / DAY)) : null
         return {
           ...shop,
           expiry,
           status: getStatus(shop, expiry, t),
           dateText: fmtDate(shop.expires_at, lang),
+          lastOrderAt,
+          lastDays,
+          health: getHealth(lastDays),
         }
       }),
-    [shops, now, t, lang]
+    [shops, now, t, lang, extra.lastOrder]
   )
+
+  const shopById = useMemo(() => Object.fromEntries(list.map((s) => [s.id, s])), [list])
+  const drawerShop = drawerId ? shopById[drawerId] : null
 
   const count = useCallback((type) => list.filter((s) => s.status.type === type).length, [list])
 
@@ -895,7 +986,26 @@ export default function AdminPage() {
     [list, count]
   )
 
-  const notifications = useMemo(() => buildNotifications(list, now, t), [list, now, t])
+  const monthRevenue = useMemo(() => {
+    const d = new Date(now)
+    return extra.payments
+      .filter((p) => {
+        const x = new Date(p.paid_at)
+        return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth()
+      })
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0)
+  }, [extra.payments, now])
+
+  const totalRevenue = useMemo(
+    () => extra.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0),
+    [extra.payments]
+  )
+
+  const goalPct = goal > 0 ? (monthRevenue / goal) * 100 : 0
+  const backupDays = backupAt ? Math.max(0, Math.floor((now - new Date(backupAt).getTime()) / DAY)) : null
+  const backupStale = backupDays === null || backupDays > 7
+
+  const notifications = useMemo(() => buildNotifications(list, now, t, lang), [list, now, t, lang])
   const urgentCount = notifications.filter((n) => n.due).length
 
   const filteredShops = useMemo(() => {
@@ -936,6 +1046,43 @@ export default function AdminPage() {
   const reminderText = (shop) =>
     fillTemplate(shop.status.type === 'expired' ? templates.expired : templates.expiring, shop)
 
+  const lastText = (shop) =>
+    shop.lastDays === null ? t('u_never') : shop.lastDays === 0 ? t('u_today') : t('u_days', { n: shop.lastDays })
+
+  function exportShops() {
+    downloadCsv('odalink-maduka.csv', [
+      ['Jina', 'Slug', 'Email', 'Simu', 'Oda', 'Mpango', 'Muda unaisha', 'Hali', 'Oda ya mwisho'],
+      ...list.map((s) => [
+        s.name, s.slug, s.owner_email, s.phone, s.orders_count, s.plan,
+        s.expires_at ? new Date(s.expires_at).toISOString().slice(0, 10) : '',
+        s.status.type, s.lastOrderAt ? new Date(s.lastOrderAt).toISOString().slice(0, 10) : '',
+      ]),
+    ])
+    notify('success', t('toast_csv'))
+  }
+
+  function exportPayments() {
+    downloadCsv('odalink-malipo.csv', [
+      ['Tarehe', 'Duka', 'Kiasi (TSh)', 'Njia', 'Namba ya muamala', 'Aliyeweka'],
+      ...extra.payments.map((p) => [
+        new Date(p.paid_at).toISOString().slice(0, 10),
+        shopById[p.shop_id] ? shopName(shopById[p.shop_id]) : '',
+        p.amount, p.method, p.reference, p.recorded_by,
+      ]),
+    ])
+    notify('success', t('toast_csv'))
+  }
+
+  function auditText(entry) {
+    const d = entry.details || {}
+    if (entry.action === 'set_active') return t(d.value ? 'act_enable' : 'act_disable')
+    if (entry.action === 'extend_30') return t('act_extend')
+    if (entry.action === 'set_plan') return t('act_payment', { amount: fmtMoney(d.amount) })
+    return entry.action
+  }
+
+  const auditIcon = (action) => (action === 'set_plan' ? CreditCard : action === 'extend_30' ? Plus : Power)
+
   const hour = new Date(now).getHours()
   const greeting = t(hour < 12 ? 'g_morning' : hour < 17 ? 'g_afternoon' : hour < 21 ? 'g_evening' : 'g_night')
 
@@ -956,9 +1103,6 @@ export default function AdminPage() {
     )
   }
 
-  const textareaClass =
-    'w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
-
   const audienceOptions = ['all', 'active', 'expiring', 'expired', 'disabled']
 
   return (
@@ -970,7 +1114,7 @@ export default function AdminPage() {
         <Sidebar view={view} onSelect={selectView} notifCount={urgentCount} onLogo={onLogo} t={t} />
       </aside>
 
-      {/* Drawer ya simu */}
+      {/* Drawer ya simu (menyu) */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/40" onClick={() => setMenuOpen(false)} />
@@ -1004,6 +1148,10 @@ export default function AdminPage() {
             ))}
           </div>
 
+          <button type="button" onClick={refreshAll} aria-label={t('refresh')} className="odl-tap flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <RefreshCw size={19} className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
+          </button>
+
           <button type="button" onClick={toggleTheme} aria-label={t('theme_toggle')} aria-pressed={theme === 'dark'} className="odl-tap flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <span key={theme} className="odl-pop flex">
               {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
@@ -1028,22 +1176,114 @@ export default function AdminPage() {
           {/* MUHTASARI */}
           {view === 'overview' && (
             <>
-              <section className="odl-item overflow-hidden rounded-3xl p-6 text-white shadow-sm sm:p-8" style={{ background: 'linear-gradient(135deg, #059669, #0d9488)' }}>
-                <p className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {greeting}, {t('boss')}! <span className="odl-wave" aria-hidden="true">👋</span>
-                </p>
-                <p className="mt-2 text-sm text-emerald-50 sm:text-base">{t('quips')[quipIndex]}</p>
-                <p className="mt-4 inline-flex rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold backdrop-blur">
-                  {urgentCount > 0 ? t('hero_urgent', { n: urgentCount }) : t('hero_ok')}
-                </p>
+              <section
+                className="odl-item relative overflow-hidden rounded-3xl p-6 shadow-sm sm:p-8"
+                style={{ background: 'linear-gradient(135deg, #059669, #0d9488 55%, #0891b2)', color: '#fff' }}
+              >
+                <span className="odl-blob pointer-events-none absolute -right-10 -top-12 h-48 w-48 rounded-full" style={{ background: 'rgba(255,255,255,.12)' }} aria-hidden="true" />
+                <span className="odl-blob pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full" style={{ background: 'rgba(255,255,255,.1)', animationDelay: '-3s' }} aria-hidden="true" />
+                <div className="relative">
+                  <p className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    {greeting}, {t('boss')}! <span className="odl-wave" aria-hidden="true">👋</span>
+                  </p>
+                  <p className="mt-2 text-sm sm:text-base" style={{ color: 'rgba(255,255,255,.9)' }}>{t('quips')[quipIndex]}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <span className="inline-flex rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur" style={{ background: 'rgba(255,255,255,.2)' }}>
+                      {urgentCount > 0 ? t('hero_urgent', { n: urgentCount }) : t('hero_ok')}
+                    </span>
+                    <span className="inline-flex rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur" style={{ background: 'rgba(255,255,255,.2)' }}>
+                      {t('hero_rev', { amount: fmtMoney(monthRevenue) })}
+                    </span>
+                  </div>
+                </div>
               </section>
 
               <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <SummaryCard title={t('c_shops')} value={stats.total} description={t('c_shops_d')} icon={Store} color="emerald" delay={0} />
-                <SummaryCard title={t('c_orders')} value={stats.orders} description={t('c_orders_d')} icon={ShoppingBag} color="blue" delay={60} />
-                <SummaryCard title={t('c_active')} value={stats.active} description={t('c_active_d')} icon={Activity} color="violet" delay={120} />
-                <SummaryCard title={t('c_exp')} value={stats.expiring} description={t('c_exp_d')} icon={Clock3} color="amber" delay={180} />
+                <SummaryCard title={t('c_shops')} value={stats.total} description={t('c_shops_d')} icon={Store} gradient="linear-gradient(135deg,#10b981,#0d9488)" delay={0} />
+                <SummaryCard title={t('c_orders')} value={stats.orders} description={t('c_orders_d')} icon={ShoppingBag} gradient="linear-gradient(135deg,#3b82f6,#6366f1)" delay={60} />
+                <SummaryCard title={t('c_active')} value={stats.active} description={t('c_active_d')} icon={Activity} gradient="linear-gradient(135deg,#8b5cf6,#d946ef)" delay={120} />
+                <SummaryCard title={t('c_exp')} value={stats.expiring} description={t('c_exp_d')} icon={Clock3} gradient="linear-gradient(135deg,#f59e0b,#f97316)" delay={180} />
               </section>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Panel title={t('ch_orders')} subtitle={t('ch_orders_s')}>
+                  <MiniBars
+                    data={extra.ordersByDay}
+                    unit={t('ch_unit_orders')}
+                    labelFor={(d) => fmtShort(d.date, lang)}
+                    activeClass="bg-emerald-500"
+                    loadingText={t('ch_loading')}
+                  />
+                </Panel>
+                <Panel title={t('ch_shops')} subtitle={t('ch_shops_s')}>
+                  <MiniBars
+                    data={extra.shopsByWeek}
+                    unit={t('ch_unit_shops')}
+                    labelFor={(d) => t('ch_week', { date: fmtShort(d.date, lang) })}
+                    activeClass="bg-violet-500"
+                    loadingText={t('ch_loading')}
+                  />
+                </Panel>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Panel title={t('goal_t')} subtitle={t('goal_s')} action={<Target size={18} className="text-slate-400" />}>
+                  <div className="flex flex-wrap items-center gap-5 p-5">
+                    <GoalRing pct={goalPct} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-2xl font-bold tracking-tight">{fmtMoney(monthRevenue)}</p>
+                      <p className="text-xs text-slate-500">{t('goal_of', { goal: fmtMoney(goal) })}</p>
+                      <p className="mt-2 text-xs font-semibold text-emerald-700">{goalPct >= 100 ? t('goal_done') : t('goal_go')}</p>
+                      {goalDraft === null ? (
+                        <button type="button" onClick={() => setGoalDraft(String(goal))} className="mt-3 text-xs font-semibold text-slate-500 hover:text-slate-800">
+                          {t('goal_edit')}
+                        </button>
+                      ) : (
+                        <div className="mt-3 flex gap-2">
+                          <input
+                            inputMode="numeric"
+                            aria-label={t('goal_edit')}
+                            value={goalDraft}
+                            onChange={(e) => setGoalDraft(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && saveGoal()}
+                            className={`${inputClass} h-10 max-w-40`}
+                          />
+                          <ActionButton variant="primary" onClick={saveGoal}>{t('goal_save')}</ActionButton>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </Panel>
+
+                <Panel title={t('bk_t')} action={<Database size={18} className="text-slate-400" />}>
+                  <div className="space-y-3 p-5">
+                    <div className="flex items-center gap-3">
+                      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${backupStale ? 'bg-amber-50' : 'bg-emerald-50'}`} aria-hidden="true">
+                        {backupStale ? '⚠️' : '🛡️'}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold">
+                          {backupDays === null ? t('bk_never') : backupDays === 0 ? t('bk_today') : t('bk_ago', { n: backupDays })}
+                        </p>
+                        <p className={`text-xs font-semibold ${backupStale ? 'text-amber-700' : 'text-emerald-700'}`}>
+                          {backupStale ? t('bk_warn') : t('bk_ok')}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-xs leading-5 text-slate-500">{t('bk_hint')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <ActionButton variant="primary" onClick={markBackup}>
+                        <CheckCircle2 size={14} />
+                        {t('bk_btn')}
+                      </ActionButton>
+                      <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className={`${btnBase} ${btnVariants.secondary}`}>
+                        <ExternalLink size={14} />
+                        Supabase
+                      </a>
+                    </div>
+                  </div>
+                </Panel>
+              </div>
 
               <div className="grid gap-6 lg:grid-cols-2">
                 <Panel
@@ -1060,14 +1300,16 @@ export default function AdminPage() {
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {notifications.slice(0, 5).map((n, i) => (
-                        <li key={n.id} className="odl-item flex items-start gap-3 px-5 py-3" style={stagger(i)}>
-                          <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${SEVERITY[n.severity]}`}>
-                            <n.icon size={17} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">{n.title}</p>
-                            <p className="text-xs text-slate-500">{n.text}</p>
-                          </div>
+                        <li key={n.id} className="odl-item" style={stagger(i)}>
+                          <button type="button" onClick={() => openShop(n.shop)} className="flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
+                            <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${SEVERITY[n.severity]}`}>
+                              <n.icon size={17} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold">{n.title}</p>
+                              <p className="text-xs text-slate-500">{n.text}</p>
+                            </div>
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1080,15 +1322,20 @@ export default function AdminPage() {
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {topShops.map((shop, index) => (
-                        <li key={shop.id} className="odl-item odl-row flex items-center gap-3 px-5 py-3" style={stagger(index)}>
-                          <span className="odl-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
-                            {avatarFor(shop.id)}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold">{shopName(shop)}</p>
-                            <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
-                          </div>
-                          <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold">{shop.orders_count}</span>
+                        <li key={shop.id} className="odl-item odl-row" style={stagger(index)}>
+                          <button type="button" onClick={() => openShop(shop)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
+                            <span className="w-7 shrink-0 text-center text-xl" aria-hidden="true">
+                              {index < 3 ? ['🥇', '🥈', '🥉'][index] : `#${index + 1}`}
+                            </span>
+                            <span className="odl-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
+                              {avatarFor(shop.id)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold">{shopName(shop)}</p>
+                              <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
+                            </div>
+                            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold">{shop.orders_count}</span>
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1100,7 +1347,16 @@ export default function AdminPage() {
 
           {/* MADUKA */}
           {view === 'shops' && (
-            <Panel title={t('s_title')} subtitle={t('s_sub', { a: filteredShops.length, b: list.length })}>
+            <Panel
+              title={t('s_title')}
+              subtitle={t('s_sub', { a: filteredShops.length, b: list.length })}
+              action={
+                <ActionButton onClick={exportShops}>
+                  <Download size={14} />
+                  {t('s_export')}
+                </ActionButton>
+              }
+            >
               <div className="space-y-4 border-b border-slate-100 p-4 sm:p-5">
                 <div className="relative w-full lg:max-w-sm">
                   <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -1154,7 +1410,7 @@ export default function AdminPage() {
                     {filteredShops.map((shop, i) => (
                       <article key={shop.id} className="odl-item odl-row space-y-3 p-4" style={stagger(i)}>
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
+                          <button type="button" onClick={() => openShop(shop)} className="flex min-w-0 items-center gap-3 text-left">
                             <span className="odl-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xl" aria-hidden="true">
                               {avatarFor(shop.id)}
                             </span>
@@ -1163,8 +1419,12 @@ export default function AdminPage() {
                               <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
                               <p className="text-xs text-slate-400">{shop.phone || '-'}</p>
                             </div>
-                          </div>
+                          </button>
                           <StatusBadge status={shop.status} />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <HealthBadge health={shop.health} t={t} />
+                          <span className="text-xs text-slate-400">{lastText(shop)}</span>
                         </div>
                         <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                           <div><p className="text-slate-400">{t('m_orders')}</p><p className="mt-1 font-bold">{shop.orders_count}</p></div>
@@ -1172,7 +1432,7 @@ export default function AdminPage() {
                           <div><p className="text-slate-400">{t('m_expiry')}</p><p className="mt-1 font-bold">{shop.dateText}</p></div>
                         </div>
                         <p className="text-xs text-slate-500">{shop.expiry.label}</p>
-                        <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} t={t} />
+                        <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
                       </article>
                     ))}
                   </div>
@@ -1191,15 +1451,15 @@ export default function AdminPage() {
                         {filteredShops.map((shop, i) => (
                           <tr key={shop.id} className="odl-item odl-row hover:bg-slate-50/70" style={stagger(i)}>
                             <td className="px-4 py-4">
-                              <div className="flex items-center gap-3">
+                              <button type="button" onClick={() => openShop(shop)} className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                                 <span className="odl-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
                                   {avatarFor(shop.id)}
                                 </span>
                                 <div>
                                   <p className="whitespace-nowrap text-sm font-semibold">{shopName(shop)}</p>
-                                  <p className="mt-0.5 text-xs text-slate-400">/{shop.slug}</p>
+                                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} · {t(`h_${shop.health}`)}</p>
                                 </div>
-                              </div>
+                              </button>
                             </td>
                             <td className="max-w-52 px-4 py-4">
                               <p className="truncate text-xs font-medium text-slate-700">{shop.owner_email || '-'}</p>
@@ -1217,7 +1477,7 @@ export default function AdminPage() {
                             </td>
                             <td className="px-4 py-4"><StatusBadge status={shop.status} /></td>
                             <td className="px-4 py-4">
-                              <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} t={t} />
+                              <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
                             </td>
                           </tr>
                         ))}
@@ -1227,6 +1487,59 @@ export default function AdminPage() {
                 </>
               )}
             </Panel>
+          )}
+
+          {/* MALIPO */}
+          {view === 'payments' && (
+            <>
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                {[
+                  { label: t('pv_month'), value: fmtMoney(monthRevenue), emoji: '📅' },
+                  { label: t('pv_total'), value: fmtMoney(totalRevenue), emoji: '🏦' },
+                  { label: t('pv_count'), value: extra.payments.length.toLocaleString('en-US'), emoji: '🧾' },
+                ].map((c, i) => (
+                  <div key={c.label} className="odl-item odl-lift rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" style={stagger(i)}>
+                    <p className="text-sm font-medium text-slate-500"><span aria-hidden="true">{c.emoji}</span> {c.label}</p>
+                    <p className="mt-3 text-2xl font-bold tracking-tight">{c.value}</p>
+                  </div>
+                ))}
+              </section>
+
+              <Panel
+                title={t('pv_title')}
+                subtitle={t('pv_sub')}
+                action={
+                  <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
+                    <Download size={14} />
+                    {t('s_export')}
+                  </ActionButton>
+                }
+              >
+                {extra.payments.length === 0 ? (
+                  <EmptyState emoji="💰" title={t('pv_none_t')} text={t('pv_none_x')} />
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {extra.payments.map((p, i) => {
+                      const shop = shopById[p.shop_id]
+                      return (
+                        <li key={p.id} className="odl-item odl-row flex flex-wrap items-center gap-3 px-5 py-3.5" style={stagger(i)}>
+                          <span className="odl-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg" aria-hidden="true">💵</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold">{shop ? shopName(shop) : '-'}</p>
+                            <p className="truncate text-xs text-slate-500">
+                              {fmtDateTime(p.paid_at, lang)} · {t(`pm_${p.method}`)}
+                              {p.reference ? ` · ${p.reference}` : ''}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-400">{t('pv_by', { who: p.recorded_by })}</p>
+                          </div>
+                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-700">{fmtMoney(p.amount)}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </Panel>
+            </>
           )}
 
           {/* TAARIFA */}
@@ -1401,6 +1714,33 @@ export default function AdminPage() {
             </>
           )}
 
+          {/* HISTORIA YA ADMIN */}
+          {view === 'activity' && (
+            <Panel title={t('av_title')} subtitle={t('av_sub')}>
+              {extra.audit.length === 0 ? (
+                <EmptyState emoji="📜" title={t('av_none_t')} text={t('av_none_x')} />
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {extra.audit.map((entry, i) => {
+                    const Icon = auditIcon(entry.action)
+                    return (
+                      <li key={entry.id} className="odl-item flex items-center gap-3 px-5 py-3.5" style={stagger(i)}>
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                          <Icon size={17} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">{auditText(entry)}</p>
+                          <p className="truncate text-xs text-slate-500">{entry.shop_name || '-'} · {entry.admin_email}</p>
+                        </div>
+                        <p className="shrink-0 text-xs text-slate-400">{fmtDateTime(entry.created_at, lang)}</p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Panel>
+          )}
+
           {/* LINKS */}
           {view === 'links' && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -1428,6 +1768,19 @@ export default function AdminPage() {
                   <ActionButton variant="danger" onClick={signOut}>
                     <LogOut size={14} />
                     {t('t_out')}
+                  </ActionButton>
+                </div>
+              </Panel>
+
+              <Panel title={t('t_data')} subtitle={t('t_data_s')}>
+                <div className="flex flex-wrap gap-2 p-5">
+                  <ActionButton onClick={exportShops}>
+                    <Download size={14} />
+                    {t('t_csv_shops')}
+                  </ActionButton>
+                  <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
+                    <Download size={14} />
+                    {t('t_csv_pay')}
                   </ActionButton>
                 </div>
               </Panel>
@@ -1463,7 +1816,176 @@ export default function AdminPage() {
         </div>
       </main>
 
-      {/* Modal ya uthibitisho */}
+      {/* Drawer ya duka */}
+      {drawerShop && (
+        <div className="fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => setDrawerId(null)} />
+          <aside role="dialog" aria-modal="true" aria-labelledby="drawer-title" className="odl-slide absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start gap-3 border-b border-slate-100 p-5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl" aria-hidden="true">
+                {avatarFor(drawerShop.id)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="drawer-title" className="truncate text-lg font-bold">{shopName(drawerShop)}</h2>
+                <p className="truncate text-xs text-slate-500">{drawerShop.owner_email || '-'} · {drawerShop.phone || '-'}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <StatusBadge status={drawerShop.status} />
+                  <HealthBadge health={drawerShop.health} t={t} />
+                </div>
+              </div>
+              <button type="button" onClick={() => setDrawerId(null)} aria-label={t('d_close')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-6 overflow-y-auto p-5">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_orders')}</p><p className="mt-1 text-lg font-bold">{drawerShop.orders_count}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_products')}</p><p className="mt-1 text-lg font-bold">{detail?.productsCount ?? '-'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_last')}</p><p className="mt-1 text-sm font-bold">{lastText(drawerShop).replace(/^[^:]+: /, '')}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_plan')}</p><p className="mt-1 text-sm font-bold">{drawerShop.plan} · {drawerShop.expiry.label}</p></div>
+              </div>
+
+              <div className="space-y-2">
+                <ShopActions shop={drawerShop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} t={t} />
+                {waLink(drawerShop.phone, '') && (
+                  <a href={waLink(drawerShop.phone, '')} target="_blank" rel="noopener noreferrer" className={`${btnBase} ${btnVariants.secondary}`}>
+                    <Send size={14} />
+                    {t('d_wa')}
+                  </a>
+                )}
+              </div>
+
+              <section>
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><StickyNote size={15} /> {t('d_notes')}</h3>
+                <div className="flex gap-2">
+                  <input
+                    value={noteText}
+                    maxLength={500}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && addNote()}
+                    placeholder={t('d_note_ph')}
+                    aria-label={t('d_notes')}
+                    className={inputClass}
+                  />
+                  <ActionButton variant="primary" disabled={!noteText.trim()} loading={busy?.key === 'add_note'} onClick={addNote}>
+                    {t('d_add')}
+                  </ActionButton>
+                </div>
+                {detailLoading && !detail ? (
+                  <p className="mt-3 text-xs text-slate-400">{t('d_loading')}</p>
+                ) : (detail?.notes || []).length === 0 ? (
+                  <p className="mt-3 text-xs text-slate-400">{t('d_no_notes')}</p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {detail.notes.map((n) => (
+                      <li key={n.id} className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                        <p>{n.body}</p>
+                        <p className="mt-1 opacity-70">{fmtDateTime(n.created_at, lang)} · {n.author}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <h3 className="mb-2 text-sm font-bold">{t('d_pay')}</h3>
+                {(detail?.payments || []).length === 0 ? (
+                  <p className="text-xs text-slate-400">{t('d_no_pay')}</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {detail.payments.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-semibold">{fmtDateTime(p.paid_at, lang)}</p>
+                          <p className="truncate text-slate-400">{t(`pm_${p.method}`)}{p.reference ? ` · ${p.reference}` : ''}</p>
+                        </div>
+                        <p className="shrink-0 font-bold text-emerald-700">{fmtMoney(p.amount)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <h3 className="mb-2 text-sm font-bold">{t('d_recent')}</h3>
+                {(detail?.orders || []).length === 0 ? (
+                  <p className="text-xs text-slate-400">{detailLoading && !detail ? t('d_loading') : t('d_no_orders')}</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {detail.orders.map((o) => (
+                      <li key={o.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{o.customer_name || o.customer || o.buyer_name || '-'}</p>
+                          <p className="text-slate-400">{fmtDateTime(o.created_at, lang)}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          {o.total != null && <p className="font-bold">{fmtMoney(o.total)}</p>}
+                          {o.status && <p className="text-slate-400">{o.status}</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Modal ya kurekodi malipo */}
+      {payShop && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPayShop(null)
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="pay-title" className="odl-pop w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <CreditCard size={23} />
+            </div>
+            <h2 id="pay-title" className="mt-5 text-xl font-bold">{t('p_title')}</h2>
+            <p className="mt-1.5 text-sm leading-6 text-slate-500">{t('p_desc', { name: shopName(payShop) })}</p>
+
+            <div className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="pay-amount" className="mb-1.5 block text-sm font-semibold">{t('p_amount')}</label>
+                <input id="pay-amount" inputMode="numeric" autoFocus value={payForm.amount} onChange={(e) => { setPayForm({ ...payForm, amount: e.target.value }); setPayError('') }} className={inputClass} placeholder="10000" />
+              </div>
+              <div>
+                <label htmlFor="pay-method" className="mb-1.5 block text-sm font-semibold">{t('p_method')}</label>
+                <select id="pay-method" value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} className={inputClass}>
+                  {['lipa_namba', 'cash', 'other'].map((m) => (
+                    <option key={m} value={m}>{t(`pm_${m}`)}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="pay-ref" className="mb-1.5 block text-sm font-semibold">{t('p_ref')}</label>
+                <input id="pay-ref" maxLength={60} value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} className={inputClass} />
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={payForm.extend} onChange={(e) => setPayForm({ ...payForm, extend: e.target.checked })} className="h-4 w-4 accent-emerald-600" />
+                {t('p_extend')}
+              </label>
+              {payError && <p role="alert" className="text-xs font-semibold text-red-600">{payError}</p>}
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setPayShop(null)} className="odl-tap min-h-11 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                {t('m_cancel')}
+              </button>
+              <button type="button" onClick={submitPay} disabled={!!busy} className="odl-tap inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50">
+                {busy?.key === 'set_plan' && <Spinner />}
+                {t('p_save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal ya uthibitisho (washa/zima) */}
       {confirmShop && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
