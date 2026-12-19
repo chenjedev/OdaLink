@@ -1,4 +1,3 @@
-
 import AuthForm from "../../components/AuthForm";
 import { SiteHeader, SiteFooter } from "../../components/SiteLayout";
 
@@ -8,7 +7,7 @@ export default function LoginPage() {
       <SiteHeader compact />
 
       <main className="auth-main">
-        <AuthForm initialMode="login" />
+        <AuthForm />
       </main>
 
       <SiteFooter />
