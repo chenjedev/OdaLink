@@ -5,12 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ArrowLeft,
-  Eye,
-  EyeOff,
-  LockKeyhole,
   Mail,
   ShieldCheck,
-  UserRound,
   AlertCircle,
   CheckCircle2,
   LoaderCircle,
@@ -74,24 +70,17 @@ function GoogleLogo() {
   )
 }
 
-export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
+// mode: 'email' = hatua ya 1 (weka email), 'verify' = hatua ya 2 (weka code)
+export default function AuthForm({ lang = 'en' }) {
   const router = useRouter()
 
-  const [mode, setMode] = useState(
-    initialMode === 'register' ? 'signup' : initialMode
-  )
+  const [mode, setMode] = useState('email')
   const [language] = useState(lang === 'sw' ? 'sw' : 'en')
 
-  const [values, setValues] = useState({
-    email: '',
-    password: '',
-  })
-
-  const [showPassword, setShowPassword] = useState(false)
+  const [email, setEmail] = useState('')
   const [feedback, setFeedback] = useState('')
   const [feedbackType, setFeedbackType] = useState('error')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [resetSent, setResetSent] = useState(false)
 
   // OTP verification
   const [otp, setOtp] = useState('')
@@ -99,6 +88,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   const [cooldown, setCooldown] = useState(0)
   const verifyingRef = useRef(false)
 
+  // Hesabu sekunde za "Resend code"
   useEffect(() => {
     if (cooldown <= 0) return
     const timer = setTimeout(() => setCooldown((c) => c - 1), 1000)
@@ -107,46 +97,9 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
 
   const t = (en, sw) => (language === 'sw' ? sw : en)
 
-  const emailIsValid =
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())
-
-  const passwordIsValid = values.password.length >= 6
-
-  const missingRequirements = [
-    {
-      label: t('a valid email', 'barua pepe sahihi'),
-      complete: emailIsValid,
-    },
-    {
-      label: t('a password (6+ characters)', 'nenosiri (herufi 6+)'),
-      complete: passwordIsValid,
-    },
-  ]
-    .filter((item) => !item.complete)
-    .map((item) => item.label)
-
+  const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   const otpIsValid = otp.length === 6
-
-  const canSubmit =
-    mode === 'verify'
-      ? otpIsValid
-      : mode === 'reset'
-        ? emailIsValid
-        : mode === 'signup'
-          ? missingRequirements.length === 0
-          : emailIsValid && passwordIsValid
-
-  function handleChange(event) {
-    const { name, value } = event.currentTarget
-
-    setValues((current) => ({
-      ...current,
-      [name]: value,
-    }))
-
-    setFeedback('')
-    setResetSent(false)
-  }
+  const canSubmit = mode === 'verify' ? otpIsValid : emailIsValid
 
   function showError(message) {
     setFeedbackType('error')
@@ -159,27 +112,6 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   }
 
   function friendlyError(message) {
-    if (/invalid login credentials/i.test(message)) {
-      return t(
-        'Email or password is incorrect.',
-        'Barua pepe au nenosiri si sahihi.'
-      )
-    }
-
-    if (/email not confirmed/i.test(message)) {
-      return t(
-        'Please confirm your email before logging in.',
-        'Thibitisha barua pepe yako kabla ya kuingia.'
-      )
-    }
-
-    if (/already registered|already exists/i.test(message)) {
-      return t(
-        'An account with this email may already exist. Try logging in.',
-        'Huenda akaunti yenye email hii ipo tayari. Jaribu kuingia.'
-      )
-    }
-
     if (/rate limit|too many requests|too many attempts/i.test(message)) {
       return t(
         'Too many attempts. Please wait a few minutes and try again.',
@@ -187,14 +119,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
       )
     }
 
-    if (/password should be at least/i.test(message)) {
-      return t(
-        'Your password must contain at least 6 characters.',
-        'Nenosiri lako liwe na herufi au tarakimu zisizopungua 6.'
-      )
-    }
-
-    if (/expired|otp/i.test(message)) {
+    if (/expired|invalid|otp|token/i.test(message)) {
       return t(
         'The code is wrong or has expired. Request a new one.',
         'Namba si sahihi au muda wake umeisha. Omba mpya.'
@@ -237,34 +162,77 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     }
   }
 
-  async function handleResend() {
-    if (cooldown > 0 || isSubmitting || !pendingEmail) return
+  // Hatua 1: tuma code kwenye email.
+  // shouldCreateUser: true => email mpya inafungua akaunti, ya zamani inaingia.
+  async function sendCode(targetEmail) {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: targetEmail,
+      options: { shouldCreateUser: true },
+    })
+
+    if (error) {
+      showError(friendlyError(error.message))
+      return false
+    }
+
+    return true
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+
+    if (isSubmitting) return
+
+    // Kwenye hatua ya code, Enter inathibitisha code
+    if (mode === 'verify') {
+      if (otp.length === 6) verifyCode(otp.trim())
+      return
+    }
+
     setFeedback('')
 
-    try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: pendingEmail,
-      })
-
-      if (error) {
-        showError(friendlyError(error.message))
-        return
-      }
-
-      setCooldown(60)
-      showSuccess(t('A new code has been sent.', 'Namba mpya imetumwa.'))
-    } catch {
+    if (!canSubmit) {
       showError(
         t(
-          'Could not resend. Try again.',
-          'Imeshindikana kutuma tena. Jaribu tena.'
+          'Please enter a valid email.',
+          'Tafadhali weka barua pepe sahihi.'
         )
       )
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      const target = cleanEmail(email)
+      const ok = await sendCode(target)
+
+      if (ok) {
+        setPendingEmail(target)
+        setOtp('')
+        setCooldown(60)
+        setMode('verify')
+        showSuccess(
+          t(
+            'We sent a code to your email. Enter it below.',
+            'Tumetuma namba kwenye email yako. Iweke hapa chini.'
+          )
+        )
+      }
+    } catch (error) {
+      console.error('Authentication error:', error)
+      showError(
+        t(
+          'Unable to complete your request. Check your connection and try again.',
+          'Imeshindikana kukamilisha ombi lako. Kagua intaneti kisha ujaribu tena.'
+        )
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
-  // Inaitwa moja kwa moja tarakimu ya 6 ikitimia, au kitufe cha Verify
+  // Hatua 2: thibitisha code. Inaitwa moja kwa moja tarakimu ya 6 ikitimia.
   async function verifyCode(token) {
     if (verifyingRef.current || !pendingEmail) return
 
@@ -276,7 +244,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
       const { data, error } = await supabase.auth.verifyOtp({
         email: pendingEmail,
         token,
-        type: 'signup',
+        type: 'email',
       })
 
       if (error) {
@@ -312,140 +280,25 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     }
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-
-    if (isSubmitting) return
-
-    if (mode === 'verify') {
-      if (otp.length === 6) verifyCode(otp.trim())
-      return
-    }
+  async function handleResend() {
+    if (cooldown > 0 || isSubmitting || !pendingEmail) return
 
     setFeedback('')
-    setResetSent(false)
-
-    if (!canSubmit) {
-      showError(
-        t(
-          'Please check the information you entered.',
-          'Tafadhali kagua taarifa ulizoweka.'
-        )
-      )
-      return
-    }
-
     setIsSubmitting(true)
 
     try {
-      if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail(values.email),
-          password: values.password,
-        })
+      const ok = await sendCode(pendingEmail)
 
-        if (error) {
-          showError(friendlyError(error.message))
-          return
-        }
-
-        if (data.session) {
-          router.replace('/dashboard')
-          router.refresh()
-          return
-        }
-
-        setPendingEmail(cleanEmail(values.email))
-        setOtp('')
-        setValues((current) => ({ ...current, password: '' }))
+      if (ok) {
         setCooldown(60)
-        setMode('verify')
-        showSuccess(
-          t(
-            'We sent a code to your email. Enter it below.',
-            'Tumetuma namba kwenye email yako. Iweke hapa chini.'
-          )
-        )
-        return
+        setOtp('')
+        showSuccess(t('A new code has been sent.', 'Namba mpya imetumwa.'))
       }
-
-      if (mode === 'login') {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail(values.email),
-          password: values.password,
-        })
-
-        if (error) {
-          if (/email not confirmed/i.test(error.message)) {
-            const email = cleanEmail(values.email)
-            setPendingEmail(email)
-            setOtp('')
-            setValues((current) => ({ ...current, password: '' }))
-            setMode('verify')
-            await supabase.auth.resend({ type: 'signup', email })
-            setCooldown(60)
-            showSuccess(
-              t(
-                'Enter the code we just sent you.',
-                'Weka namba tuliyokutumia sasa hivi.'
-              )
-            )
-            return
-          }
-
-          showError(friendlyError(error.message))
-          return
-        }
-
-        if (!data.session) {
-          showError(
-            t(
-              'Login could not be completed. Please try again.',
-              'Imeshindikana kukamilisha kuingia. Tafadhali jaribu tena.'
-            )
-          )
-          return
-        }
-
-        setValues((current) => ({
-          ...current,
-          password: '',
-        }))
-
-        router.replace('/dashboard')
-        router.refresh()
-        return
-      }
-
-      if (mode === 'reset') {
-        const { error } = await supabase.auth.resetPasswordForEmail(
-          cleanEmail(values.email),
-          {
-            redirectTo: `${window.location.origin}/reset-password`,
-          }
-        )
-
-        if (error) {
-          showError(friendlyError(error.message))
-          return
-        }
-
-        setResetSent(true)
-
-        showSuccess(
-          t(
-            'If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.',
-            'Ikiwa akaunti yenye email hii ipo, kiungo cha kubadilisha nenosiri kimetumwa. Angalia inbox na spam folder.'
-          )
-        )
-      }
-    } catch (error) {
-      console.error('Authentication error:', error)
-
+    } catch {
       showError(
         t(
-          'Unable to complete your request. Check your connection and try again.',
-          'Imeshindikana kukamilisha ombi lako. Kagua intaneti kisha ujaribu tena.'
+          'Could not resend. Try again.',
+          'Imeshindikana kutuma tena. Jaribu tena.'
         )
       )
     } finally {
@@ -453,27 +306,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     }
   }
 
-  function changeMode(nextMode) {
-    setMode(nextMode)
+  function goBackToEmail() {
+    setMode('email')
     setFeedback('')
-    setResetSent(false)
-    setShowPassword(false)
     setOtp('')
-
-    setValues((current) => ({
-      ...current,
-      password: '',
-    }))
   }
 
   const title =
     mode === 'verify'
       ? t('Confirm your email', 'Thibitisha email yako')
-      : mode === 'signup'
-        ? t('Create Account', 'Fungua Akaunti')
-        : mode === 'reset'
-          ? t('Reset password', 'Badilisha Nenosiri')
-          : t('Login', 'Ingia')
+      : t('Continue to OdaLink', 'Endelea na OdaLink')
 
   const description =
     mode === 'verify'
@@ -481,34 +323,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           'Enter the code sent to your email.',
           'Weka namba iliyotumwa kwenye email yako.'
         )
-      : mode === 'signup'
-        ? t(
-            'Set up your seller account and start organizing orders.',
-            'Fungua akaunti yako ya muuzaji na anza kusimamia oda.'
-          )
-        : mode === 'reset'
-          ? t(
-              'Enter your email to receive a password reset link.',
-              'Weka email yako ili upokee kiungo cha kubadilisha nenosiri.'
-            )
-          : t(
-              'Manage orders, products, and your store link.',
-              'Simamia oda, bidhaa na kiungo cha duka lako.'
-            )
+      : t(
+          'Enter your email and we will send you a code. No password needed.',
+          'Weka email yako, tutakutumia namba. Hakuna nenosiri.'
+        )
 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
       <div className="auth-card-topline">
         <span className="auth-card-icon" aria-hidden="true">
-          {mode === 'verify' ? (
-            <ShieldCheck />
-          ) : mode === 'signup' ? (
-            <UserRound />
-          ) : mode === 'reset' ? (
-            <Mail />
-          ) : (
-            <LockKeyhole />
-          )}
+          {mode === 'verify' ? <ShieldCheck /> : <Mail />}
         </span>
 
         <span className="auth-card-label">ODALINK SELLER ACCOUNT</span>
@@ -520,7 +344,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
 
       <p className="auth-description">{description}</p>
 
-      {(mode === 'login' || mode === 'signup') && (
+      {mode === 'email' && (
         <>
           <button
             type="button"
@@ -541,84 +365,29 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
       )}
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
-        {mode === 'signup' && (
+        {mode === 'email' && (
           <div className="auth-field-grid auth-field-grid-single">
             <div className="auth-field auth-field-wide">
-              <label className="auth-label" htmlFor="auth-email-signup">
+              <label className="auth-label" htmlFor="auth-email">
                 <Mail aria-hidden="true" />
                 {t('Email', 'Barua Pepe')}
               </label>
 
               <input
                 className="auth-input"
-                id="auth-email-signup"
+                id="auth-email"
                 name="email"
                 type="email"
                 autoComplete="email"
                 inputMode="email"
                 placeholder="eg. johndoe@gmail.com"
-                value={values.email}
-                onChange={handleChange}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.currentTarget.value)
+                  setFeedback('')
+                }}
                 required
               />
-            </div>
-
-            <PasswordField
-              id="auth-password-signup"
-              label={t('Password', 'Nenosiri')}
-              value={values.password}
-              showPassword={showPassword}
-              onChange={handleChange}
-              onToggle={() => setShowPassword((current) => !current)}
-              autoComplete="new-password"
-              placeholder={t('At least 6 characters', 'Angalau herufi 6')}
-              t={t}
-            />
-          </div>
-        )}
-
-        {mode === 'login' && (
-          <div className="auth-field-grid auth-field-grid-single">
-            <div className="auth-field auth-field-wide">
-              <label className="auth-label" htmlFor="auth-email-login">
-                <Mail aria-hidden="true" />
-                {t('Email', 'Barua Pepe')}
-              </label>
-
-              <input
-                className="auth-input"
-                id="auth-email-login"
-                name="email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="eg. johndoe@gmail.com"
-                value={values.email}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <PasswordField
-              id="auth-password-login"
-              label={t('Password', 'Nenosiri')}
-              value={values.password}
-              showPassword={showPassword}
-              onChange={handleChange}
-              onToggle={() => setShowPassword((current) => !current)}
-              autoComplete="current-password"
-              placeholder={t('Enter your password', 'Weka nenosiri lako')}
-              t={t}
-            />
-
-            <div className="auth-form-utility">
-              <button
-                className="auth-text-button"
-                type="button"
-                onClick={() => changeMode('reset')}
-              >
-                {t('Forgot password?', 'Umesahau nenosiri?')}
-              </button>
             </div>
           </div>
         )}
@@ -665,30 +434,6 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           </div>
         )}
 
-        {mode === 'reset' && (
-          <div className="auth-field-grid auth-field-grid-single">
-            <div className="auth-field auth-field-wide">
-              <label className="auth-label" htmlFor="auth-email-reset">
-                <Mail aria-hidden="true" />
-                {t('Email', 'Barua Pepe')}
-              </label>
-
-              <input
-                className="auth-input"
-                id="auth-email-reset"
-                name="email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="eg. johndoe@gmail.com"
-                value={values.email}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-        )}
-
         <button
           className="auth-submit"
           type="submit"
@@ -697,35 +442,16 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           {isSubmitting ? (
             <>
               <LoaderCircle className="auth-spinner" aria-hidden="true" />
-              {mode === 'signup'
-                ? t('Creating account...', 'Akaunti inafunguliwa...')
-                : mode === 'verify'
-                  ? t('Verifying...', 'Inathibitisha...')
-                  : mode === 'reset'
-                    ? t('Sending...', 'Inatuma...')
-                    : t('Logging in...', 'Unaingia...')}
+              {mode === 'verify'
+                ? t('Verifying...', 'Inathibitisha...')
+                : t('Sending code...', 'Inatuma namba...')}
             </>
-          ) : mode === 'signup' ? (
-            t('Create Account', 'Fungua Akaunti')
           ) : mode === 'verify' ? (
             t('Verify', 'Thibitisha')
-          ) : mode === 'reset' ? (
-            t('Send reset link', 'Tuma kiungo')
           ) : (
-            t('Login', 'Ingia')
+            t('Send code', 'Tuma namba')
           )}
         </button>
-
-        {mode === 'signup' && (
-          <p className="auth-helper" role="status" aria-live="polite">
-            {missingRequirements.length > 0
-              ? `${t('Still needed:', 'Bado vinahitajika:')} ${missingRequirements.join(', ')}`
-              : t(
-                  'You are ready to create your account.',
-                  'Uko tayari kufungua akaunti yako.'
-                )}
-          </p>
-        )}
 
         {feedback && (
           <p
@@ -745,101 +471,38 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
             {feedback}
           </p>
         )}
-
-        {resetSent && (
-          <p className="auth-helper">
-            {t(
-              'For security, this message does not reveal whether an account exists.',
-              'Kwa usalama, ujumbe huu hauonyeshi kama akaunti ipo.'
-            )}
-          </p>
-        )}
       </form>
 
-      {mode === 'reset' || mode === 'verify' ? (
+      {mode === 'verify' && (
         <button
           className="auth-back-button"
           type="button"
-          onClick={() => changeMode(mode === 'verify' ? 'signup' : 'login')}
+          onClick={goBackToEmail}
         >
           <ArrowLeft aria-hidden="true" />
-          {mode === 'verify'
-            ? t('Back to sign up', 'Rudi kufungua akaunti')
-            : t('Back to login', 'Rudi kuingia')}
+          {t('Use a different email', 'Tumia email nyingine')}
         </button>
-      ) : (
-        <p className="auth-switch-copy">
-          {mode === 'signup' ? (
-            <>
-              {t('Already have an account?', 'Tayari una akaunti?')}{' '}
-              <Link href="/login">
-                {t('Login to your account', 'Ingia kwenye akaunti yako')}
-              </Link>
-            </>
-          ) : (
-            <>
-              {t("Don't have an account?", 'Huna akaunti?')}{' '}
-              <Link href="/signup">
-                {t('Create account', 'Fungua akaunti')}
-              </Link>
-            </>
-          )}
+      )}
+
+      {mode === 'email' && (
+        <p
+          className="auth-helper"
+          style={{ textAlign: 'center', marginTop: 16 }}
+        >
+          {t(
+            'By continuing with OdaLink, you accept our',
+            'Kwa kuendelea na OdaLink, unakubali'
+          )}{' '}
+          <Link href="/terms" style={{ textDecoration: 'underline' }}>
+            {t('Terms', 'Masharti')}
+          </Link>{' '}
+          {t('and', 'na')}{' '}
+          <Link href="/privacy" style={{ textDecoration: 'underline' }}>
+            {t('Privacy Policy', 'Sera ya Faragha')}
+          </Link>
+          .
         </p>
       )}
     </section>
-  )
-}
-
-function PasswordField({
-  id,
-  label,
-  value,
-  showPassword,
-  onChange,
-  onToggle,
-  autoComplete,
-  placeholder,
-  t,
-}) {
-  return (
-    <div className="auth-field auth-field-wide">
-      <label className="auth-label" htmlFor={id}>
-        <LockKeyhole aria-hidden="true" />
-        {label}
-      </label>
-
-      <div className="auth-password-wrap">
-        <input
-          className="auth-input"
-          id={id}
-          name="password"
-          type={showPassword ? 'text' : 'password'}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          minLength={6}
-          value={value}
-          onChange={onChange}
-          required
-        />
-
-        <button
-          className="auth-password-toggle"
-          type="button"
-          onClick={onToggle}
-          aria-label={
-            showPassword
-              ? t('Hide password', 'Ficha nenosiri')
-              : t('Show password', 'Onyesha nenosiri')
-          }
-          aria-pressed={showPassword}
-        >
-          {showPassword ? (
-            <EyeOff aria-hidden="true" />
-          ) : (
-            <Eye aria-hidden="true" />
-          )}
-        </button>
-      </div>
-    </div>
   )
 }
