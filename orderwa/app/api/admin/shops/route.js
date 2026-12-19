@@ -4,33 +4,9 @@ import { adminDb, requireAdmin } from '../../../../lib/adminAuth'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request) {
-    const admin = await requireAdmin(request)
+  const admin = await requireAdmin(request)
   if (!admin) {
-    const header = request.headers.get('authorization') || ''
-    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-    const { data: u, error: ue } = await adminDb.auth.getUser(token)
-    const { data: row, error: re } = u?.user
-      ? await adminDb
-          .from('admins')
-          .select('user_id')
-          .eq('user_id', u.user.id)
-          .maybeSingle()
-      : {}
-
-    return NextResponse.json(
-      {
-        error: 'forbidden',
-        debug: {
-          keyStart: (process.env.SUPABASE_SERVICE_ROLE_KEY || 'MISSING').slice(0, 7),
-          hasToken: !!token,
-          userError: ue?.message || null,
-          userId: u?.user?.id || null,
-          foundAdminRow: !!row,
-          adminError: re?.message || null,
-        },
-      },
-      { status: 403 }
-    )
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   const { data: shops, error } = await adminDb
