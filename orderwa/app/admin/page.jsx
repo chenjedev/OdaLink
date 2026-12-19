@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -107,7 +106,7 @@ function StatusBadge({ shop, now }) {
 
   return (
     <span
-      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${status.className}`}
+      className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${status.className}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
       {status.label}
@@ -130,8 +129,8 @@ function Skeleton() {
     <main className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="space-y-3">
-          <div className="h-10 w-48 animate-pulse rounded-xl bg-slate-200" />
-          <div className="h-4 w-64 max-w-full animate-pulse rounded bg-slate-100" />
+          <div className="h-10 w-56 animate-pulse rounded-xl bg-slate-200" />
+          <div className="h-4 w-72 max-w-full animate-pulse rounded bg-slate-100" />
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -144,7 +143,20 @@ function Skeleton() {
         </div>
 
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-          <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="h-6 w-32 animate-pulse rounded-lg bg-slate-200" />
+            <div className="h-12 w-full animate-pulse rounded-xl bg-slate-100 sm:max-w-sm" />
+          </div>
+
+          <div className="flex gap-2">
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div
+                key={item}
+                className="h-11 w-28 animate-pulse rounded-xl bg-slate-100"
+              />
+            ))}
+          </div>
+
           {[1, 2, 3, 4].map((item) => (
             <div
               key={item}
@@ -159,29 +171,36 @@ function Skeleton() {
 
 function SummaryCard({ title, value, description, icon: Icon, color }) {
   const colors = {
-    emerald: 'bg-emerald-50 text-emerald-600',
-    blue: 'bg-blue-50 text-blue-600',
-    violet: 'bg-violet-50 text-violet-600',
-    amber: 'bg-amber-50 text-amber-600',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    blue: 'bg-blue-50 text-blue-600 ring-blue-100',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-100',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-100',
   }
 
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5 motion-reduce:transition-none">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-xs font-medium text-slate-500 sm:text-sm">
+    <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-slate-50 transition-transform duration-300 group-hover:scale-125 motion-reduce:transition-none"
+      />
+
+      <div className="relative flex items-center justify-between gap-2">
+        <p className="truncate text-xs font-semibold uppercase tracking-wide text-slate-500 sm:text-sm">
           {title}
         </p>
 
-        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${colors[color]}`}>
+        <div
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:h-10 sm:w-10 ${colors[color]}`}
+        >
           <Icon size={19} />
         </div>
       </div>
 
-      <p className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+      <p className="relative mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
         {value}
       </p>
 
-      <p className="mt-1 truncate text-[11px] text-slate-500 sm:text-xs">
+      <p className="relative mt-1 truncate text-[11px] text-slate-500 sm:text-xs">
         {description}
       </p>
     </div>
@@ -194,12 +213,15 @@ function ActionButton({
   disabled,
   loading,
   variant = 'secondary',
+  className = '',
 }) {
   const variants = {
     secondary:
-      'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+      'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
     danger:
       'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100',
+    dangerSolid:
+      'border border-red-600 bg-red-600 text-white hover:bg-red-700',
     primary:
       'border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700',
   }
@@ -209,7 +231,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${variants[variant]}`}
+      className={`inline-flex min-h-11 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold shadow-sm transition-all hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${variants[variant]} ${className}`}
     >
       {loading && <Spinner />}
       {children}
@@ -219,8 +241,8 @@ function ActionButton({
 
 function EmptyState({ search, onClear }) {
   return (
-    <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+    <div className="flex flex-col items-center justify-center px-5 py-16 text-center sm:py-20">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
         <PackageOpen size={29} />
       </div>
 
@@ -238,7 +260,7 @@ function EmptyState({ search, onClear }) {
         <button
           type="button"
           onClick={onClear}
-          className="mt-5 min-h-11 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          className="mt-5 min-h-11 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 motion-reduce:transition-none"
         >
           Ondoa vichujio
         </button>
@@ -499,6 +521,13 @@ export default function AdminPage() {
     },
   ]
 
+  const todayLabel = new Date(now).toLocaleDateString('sw-TZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
   if (loading) {
     return <Skeleton />
   }
@@ -508,19 +537,19 @@ export default function AdminPage() {
       <div className="mx-auto w-full max-w-7xl space-y-6 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-8 lg:px-8">
 
         {/* HEADER */}
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/30">
                 <ShieldCheck size={22} />
               </div>
 
-              <span className="text-xs font-bold uppercase tracking-widest text-emerald-700">
+              <span className="text-sm font-bold uppercase tracking-widest text-emerald-700">
                 OdaLink
               </span>
 
-              <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500">
-                ADMIN
+              <span className="rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                Admin
               </span>
             </div>
 
@@ -533,8 +562,20 @@ export default function AdminPage() {
             </p>
           </div>
 
-          <div className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-emerald-100 bg-white px-4 py-3 shadow-sm">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
+          <div className="inline-flex min-h-11 items-center gap-2.5 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:self-auto">
+            <CalendarDays size={15} className="shrink-0 text-slate-400" />
+
+            <span className="text-xs font-medium capitalize text-slate-600">
+              {todayLabel}
+            </span>
+
+            <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
+
             <span className="text-xs font-medium text-slate-600">
               Mfumo uko tayari
             </span>
@@ -598,7 +639,7 @@ export default function AdminPage() {
               <div className="relative w-full lg:max-w-sm">
                 <Search
                   size={18}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
 
                 <input
@@ -607,7 +648,7 @@ export default function AdminPage() {
                   placeholder="Tafuta duka, email au simu..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-10 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 motion-reduce:transition-none"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100 motion-reduce:transition-none"
                 />
 
                 {search && (
@@ -615,7 +656,7 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => setSearch('')}
                     aria-label="Futa utafutaji"
-                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none"
                   >
                     <X size={16} />
                   </button>
@@ -624,32 +665,40 @@ export default function AdminPage() {
             </div>
 
             {/* FILTER TABS */}
-            <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2">
-              {filters.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  onClick={() => setActiveFilter(filter.id)}
-                  aria-pressed={activeFilter === filter.id}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 motion-reduce:transition-none ${
-                    activeFilter === filter.id
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {filter.label}
+            <div
+              role="group"
+              aria-label="Chuja maduka kwa hali"
+              className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1"
+            >
+              {filters.map((filter) => {
+                const isActive = activeFilter === filter.id
 
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] ${
-                      activeFilter === filter.id
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-slate-100 text-slate-500'
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => setActiveFilter(filter.id)}
+                    aria-pressed={isActive}
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                      isActive
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    {filter.count}
-                  </span>
-                </button>
-              ))}
+                    {filter.label}
+
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                        isActive
+                          ? 'bg-emerald-500/80 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {filter.count}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -666,7 +715,7 @@ export default function AdminPage() {
                 >
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
                         <Store size={20} />
                       </div>
 
@@ -675,72 +724,74 @@ export default function AdminPage() {
                           {shop.name}
                         </h3>
 
-                        <p className="truncate text-xs text-slate-500">
+                        <p className="truncate text-xs text-slate-400">
                           /{shop.slug}
                         </p>
                       </div>
                     </div>
 
-                    <div className="shrink-0">
+                    <div className="shrink-0 pt-0.5">
                       <StatusBadge shop={shop} now={now} />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:p-4">
+                  <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:p-4">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         Mmiliki
-                      </p>
+                      </dt>
 
-                      <p className="mt-1 break-all text-xs font-medium text-slate-700">
+                      <dd className="mt-1 break-all text-xs font-medium text-slate-700">
                         {shop.owner_email || '-'}
-                      </p>
+                      </dd>
 
-                      <p className="mt-1 text-xs text-slate-500">
+                      <dd className="mt-1 text-xs text-slate-500">
                         {shop.phone || '-'}
-                      </p>
+                      </dd>
                     </div>
 
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         Oda zote
-                      </p>
+                      </dt>
 
-                      <p className="mt-1 text-sm font-bold text-slate-900">
+                      <dd className="mt-1 text-sm font-bold text-slate-900">
                         {shop.orders_count}
-                      </p>
+                      </dd>
                     </div>
 
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         Mpango
-                      </p>
+                      </dt>
 
-                      <p className="mt-1 text-xs font-semibold text-slate-700">
+                      <dd className="mt-1 text-xs font-semibold text-slate-700">
                         {shop.plan}
-                      </p>
+                      </dd>
                     </div>
 
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         Muda wa huduma
-                      </p>
+                      </dt>
 
-                      <p className={`mt-1 text-xs font-semibold ${
-                        expiry.expired
-                          ? 'text-red-600'
-                          : expiry.days !== null && expiry.days <= 7
-                            ? 'text-amber-600'
-                            : 'text-slate-700'
-                      }`}>
+                      <dd
+                        className={`mt-1 text-xs font-semibold ${
+                          expiry.expired
+                            ? 'text-red-600'
+                            : expiry.days !== null && expiry.days <= 7
+                              ? 'text-amber-600'
+                              : 'text-slate-700'
+                        }`}
+                      >
                         {fmtDate(shop.expires_at)}
-                      </p>
+                      </dd>
 
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <dd className="mt-1 text-[11px] text-slate-500">
                         {expiry.label}
-                      </p>
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
 
                   {/* MOBILE ACTIONS */}
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -766,6 +817,7 @@ export default function AdminPage() {
                     <div className="col-span-2 sm:col-span-1">
                       <ActionButton
                         variant="primary"
+                        className="w-full"
                         disabled={isBusy || !!busyId || shop.plan === 'paid'}
                         loading={isBusy}
                         onClick={() =>
@@ -818,16 +870,24 @@ export default function AdminPage() {
                   return (
                     <tr
                       key={shop.id}
-                      className="transition-colors hover:bg-slate-50/70 motion-reduce:transition-none"
+                      className="transition-colors hover:bg-emerald-50/40 motion-reduce:transition-none"
                     >
                       <td className="px-4 py-4">
-                        <p className="whitespace-nowrap text-sm font-semibold text-slate-900">
-                          {shop.name}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                            <Store size={17} />
+                          </div>
 
-                        <p className="mt-1 text-xs text-slate-400">
-                          /{shop.slug}
-                        </p>
+                          <div className="min-w-0">
+                            <p className="whitespace-nowrap text-sm font-semibold text-slate-900">
+                              {shop.name}
+                            </p>
+
+                            <p className="mt-0.5 text-xs text-slate-400">
+                              /{shop.slug}
+                            </p>
+                          </div>
+                        </div>
                       </td>
 
                       <td className="max-w-52 px-4 py-4">
@@ -847,19 +907,27 @@ export default function AdminPage() {
                       </td>
 
                       <td className="px-4 py-4">
-                        <span className="text-xs font-semibold text-slate-700">
+                        <span
+                          className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                            shop.plan === 'paid'
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-100'
+                              : 'bg-slate-50 text-slate-600 ring-slate-200'
+                          }`}
+                        >
                           {shop.plan}
                         </span>
                       </td>
 
                       <td className="px-4 py-4">
-                        <p className={`whitespace-nowrap text-xs font-semibold ${
-                          expiry.expired
-                            ? 'text-red-600'
-                            : expiry.days !== null && expiry.days <= 7
-                              ? 'text-amber-600'
-                              : 'text-slate-700'
-                        }`}>
+                        <p
+                          className={`whitespace-nowrap text-xs font-semibold ${
+                            expiry.expired
+                              ? 'text-red-600'
+                              : expiry.days !== null && expiry.days <= 7
+                                ? 'text-amber-600'
+                                : 'text-slate-700'
+                          }`}
+                        >
                           {fmtDate(shop.expires_at)}
                         </p>
 
@@ -968,12 +1036,25 @@ export default function AdminPage() {
             aria-describedby="confirm-description"
             className="my-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-              confirmShop.next
-                ? 'bg-emerald-50 text-emerald-600'
-                : 'bg-red-50 text-red-600'
-            }`}>
-              <Power size={23} />
+            <div className="flex items-start justify-between gap-3">
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
+                  confirmShop.next
+                    ? 'bg-emerald-50 text-emerald-600 ring-emerald-100'
+                    : 'bg-red-50 text-red-600 ring-red-100'
+                }`}
+              >
+                <Power size={23} />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setConfirmShop(null)}
+                aria-label="Funga dirisha"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none"
+              >
+                <X size={17} />
+              </button>
             </div>
 
             <h2
@@ -1003,10 +1084,10 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={confirmToggle}
-                className={`min-h-11 rounded-xl px-5 text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                className={`min-h-11 rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none ${
                   confirmShop.next
-                    ? 'bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500'
-                    : 'bg-red-600 hover:bg-red-700 focus-visible:ring-red-500'
+                    ? 'bg-emerald-600 shadow-emerald-600/30 hover:bg-emerald-700 focus-visible:ring-emerald-500'
+                    : 'bg-red-600 shadow-red-600/30 hover:bg-red-700 focus-visible:ring-red-500'
                 }`}
               >
                 {confirmShop.next
@@ -1053,7 +1134,7 @@ export default function AdminPage() {
               type="button"
               onClick={() => setToast(null)}
               aria-label="Funga taarifa"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none"
             >
               <X size={17} />
             </button>
