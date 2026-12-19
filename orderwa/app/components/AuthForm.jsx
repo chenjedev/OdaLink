@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -16,6 +16,7 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import OtpInput from './OtpInput'
 
 const cleanEmail = (email) => email.trim().toLowerCase()
 
@@ -96,6 +97,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
   const [otp, setOtp] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [cooldown, setCooldown] = useState(0)
+  const verifyingRef = useRef(false)
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -123,7 +125,7 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     .filter((item) => !item.complete)
     .map((item) => item.label)
 
-  const otpIsValid = otp.length >= 6
+  const otpIsValid = otp.length === 6
 
   const canSubmit =
     mode === 'verify'
@@ -262,10 +264,63 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
     }
   }
 
+  // Inaitwa moja kwa moja tarakimu ya 6 ikitimia, au kitufe cha Verify
+  async function verifyCode(token) {
+    if (verifyingRef.current || !pendingEmail) return
+
+    verifyingRef.current = true
+    setIsSubmitting(true)
+    setFeedback('')
+
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: pendingEmail,
+        token,
+        type: 'signup',
+      })
+
+      if (error) {
+        showError(friendlyError(error.message))
+        setOtp('')
+        return
+      }
+
+      if (!data.session) {
+        showError(
+          t(
+            'Verification did not complete. Try again.',
+            'Uthibitisho haujakamilika. Jaribu tena.'
+          )
+        )
+        setOtp('')
+        return
+      }
+
+      router.replace('/dashboard')
+      router.refresh()
+    } catch (error) {
+      console.error('Verify error:', error)
+      showError(
+        t(
+          'Unable to verify. Check your connection and try again.',
+          'Imeshindikana kuthibitisha. Kagua intaneti kisha ujaribu tena.'
+        )
+      )
+    } finally {
+      verifyingRef.current = false
+      setIsSubmitting(false)
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
 
     if (isSubmitting) return
+
+    if (mode === 'verify') {
+      if (otp.length === 6) verifyCode(otp.trim())
+      return
+    }
 
     setFeedback('')
     setResetSent(false)
@@ -356,33 +411,6 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
           ...current,
           password: '',
         }))
-
-        router.replace('/dashboard')
-        router.refresh()
-        return
-      }
-
-      if (mode === 'verify') {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email: pendingEmail,
-          token: otp.trim(),
-          type: 'signup',
-        })
-
-        if (error) {
-          showError(friendlyError(error.message))
-          return
-        }
-
-        if (!data.session) {
-          showError(
-            t(
-              'Verification did not complete. Try again.',
-              'Uthibitisho haujakamilika. Jaribu tena.'
-            )
-          )
-          return
-        }
 
         router.replace('/dashboard')
         router.refresh()
@@ -598,26 +626,20 @@ export default function AuthForm({ initialMode = 'signup', lang = 'en' }) {
         {mode === 'verify' && (
           <div className="auth-field-grid auth-field-grid-single">
             <div className="auth-field auth-field-wide">
-              <label className="auth-label" htmlFor="auth-otp">
+              <label className="auth-label">
                 <ShieldCheck aria-hidden="true" />
                 {t('Code from your email', 'Namba kutoka kwenye email yako')}
               </label>
 
-              <input
-                className="auth-input"
-                id="auth-otp"
-                name="otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={10}
-                placeholder="123456"
+              <OtpInput
                 value={otp}
-                onChange={(event) => {
-                  setOtp(event.currentTarget.value.replace(/\D/g, ''))
+                onChange={(v) => {
+                  setOtp(v)
                   setFeedback('')
                 }}
-                required
+                onComplete={verifyCode}
+                disabled={isSubmitting}
+                hasError={feedbackType === 'error' && !!feedback}
               />
 
               <p className="auth-helper">
