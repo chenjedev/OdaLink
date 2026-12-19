@@ -271,13 +271,12 @@ export default function AuthForm({ lang = 'en' }) {
         .select('user_id')
         .eq('user_id', data.user.id)
         .maybeSingle()
+      
+if (adminError) console.error('Admin check error:', adminError)
 
-    showSuccess(
-  `DEBUG | id: ${data.user.id} | email: ${data.user.email} | admin: ${
-    adminRow ? 'YES' : 'NO'
-  } | error: ${adminError ? adminError.message : 'none'}`
-)
-return
+router.replace(adminRow ? '/admin' : '/dashboard')
+router.refresh()
+      
     } catch (error) {
       console.error('Verify error:', error)
       showError(
