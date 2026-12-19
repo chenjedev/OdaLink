@@ -1,4 +1,4 @@
-import { SiteHeader, SiteFooter } from "../../components/SiteLayout";
+import { SiteHeader, SiteFooter } from "../components/SiteLayout";
 
 export const metadata = {
   title: "Terms of Service | OdaLink",
