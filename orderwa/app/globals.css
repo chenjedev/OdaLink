@@ -4409,7 +4409,7 @@ body .add-product-btn:hover:not(:disabled) {
   width: 100%;
   height: 100%;
   opacity: 0;
-  font-size: 16px; /* inazuia iPhone kuzoom */
+  font-size: 16px; 
   cursor: text;
   background: transparent;
   border: 0;
@@ -4418,4 +4418,12 @@ body .add-product-btn:hover:not(:disabled) {
 @media (max-width: 380px) {
   .otp-wrap { gap: 6px; }
   .otp-box { width: 40px; height: 50px; }
+}
+
+/* Auth form */
+.auth-card .auth-form input.auth-input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;
 }
