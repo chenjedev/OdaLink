@@ -54,9 +54,8 @@ export default function AdminPage() {
       })
 
       // Server imekataa: si admin. Mrudishe kwenye dashboard ya kawaida.
-            if (res.status === 401 || res.status === 403) {
-        setError('DEBUG ' + (await res.text()))
-        setLoading(false)
+      if (res.status === 401 || res.status === 403) {
+        router.replace('/dashboard')
         return
       }
 
