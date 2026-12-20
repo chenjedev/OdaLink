@@ -12,6 +12,27 @@ function readString(value, max = 200) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
+export async function GET(request) {
+  const url = new URL(request.url)
+  const orderId = readString(url.searchParams.get('orderId'), 80)
+  const phone = readString(url.searchParams.get('phone'), 40)
+
+  if (!isOrderId(orderId) || phone.replace(/\D/g, '').length < 9) {
+    return errorResponse('Invalid order or phone number.')
+  }
+
+  const { data, error } = await supabaseAdmin.rpc('get_order_status', {
+    p_order_id: orderId,
+    p_customer_phone: phone,
+  })
+
+  if (error) {
+    return errorResponse(error.message || 'Could not load order status.', 400)
+  }
+
+  return Response.json(data)
+}
+
 export async function POST(request) {
   const limited = rateLimit(`checkout-proof:${getClientIp(request)}`, 10, 60_000)
   if (!limited.ok) {
