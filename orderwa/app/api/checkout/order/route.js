@@ -1,5 +1,5 @@
 import { revalidateTag } from 'next/cache'
-import { supabase } from '../../../../lib/supabase'
+import { supabaseAdmin } from '../../../../lib/supabaseAdmin'
 import {
   errorResponse,
   getClientIp,
@@ -59,7 +59,7 @@ export async function POST(request) {
   if (!items) return errorResponse('Your cart is invalid.')
   if (idempotencyKey.length < 8) return errorResponse('Invalid order reference.')
 
-  const { data, error } = await supabase.rpc('place_order', {
+  const { data, error } = await supabaseAdmin.rpc('place_order', {
     p_shop_id: shopId,
     p_customer_name: name,
     p_customer_phone: phone,
@@ -71,6 +71,9 @@ export async function POST(request) {
   })
 
   if (error) {
+    if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) {
+      return errorResponse('Checkout database setup is missing. Please run the latest Supabase migration.', 503)
+    }
     const message = error.message || 'Order could not be submitted.'
     const status = message.includes('not available') || message.includes('no longer')
       ? 409
