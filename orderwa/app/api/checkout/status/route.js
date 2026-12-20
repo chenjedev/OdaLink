@@ -1,8 +1,8 @@
-import { supabase } from '../../../../lib/supabase'
+import { supabaseAdmin } from '../../../../lib/supabaseAdmin'
 import {
   errorResponse,
   getClientIp,
-  isUuid,
+  isOrderId,
   rateLimit,
 } from '../../../../lib/apiHelpers'
 
@@ -36,11 +36,11 @@ export async function POST(request) {
     ? body.contentBase64.trim()
     : ''
 
-  if (!isUuid(orderId)) return errorResponse('Invalid order.')
+  if (!isOrderId(orderId)) return errorResponse('Invalid order.')
   if (phone.replace(/\D/g, '').length < 9) return errorResponse('Please enter a valid phone number.')
   if (!paymentMethod) return errorResponse('Choose a payment method.')
 
-  const { data, error } = await supabase.rpc('submit_order_payment', {
+  const { data, error } = await supabaseAdmin.rpc('submit_order_payment', {
     p_order_id: orderId,
     p_customer_phone: phone,
     p_payment_method: paymentMethod,
@@ -52,6 +52,9 @@ export async function POST(request) {
   })
 
   if (error) {
+    if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) {
+      return errorResponse('Payment database setup is missing. Please run the latest Supabase migration.', 503)
+    }
     return errorResponse(error.message || 'Payment proof could not be saved.', 400)
   }
 

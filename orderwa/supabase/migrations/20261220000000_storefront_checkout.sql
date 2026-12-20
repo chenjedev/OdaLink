@@ -16,7 +16,7 @@ create unique index if not exists orders_shop_idempotency_key_idx
 
 create table if not exists public.order_payment_proofs (
   id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders(id) on delete cascade,
+  order_id bigint not null references public.orders(id) on delete cascade,
   shop_id uuid not null,
   file_name text,
   mime_type text,
@@ -37,7 +37,7 @@ create table if not exists public.store_events (
   shop_id uuid not null,
   event_type text not null,
   product_id text,
-  order_id uuid,
+  order_id bigint,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
@@ -84,11 +84,11 @@ declare
   v_available numeric;
   v_items jsonb := '[]'::jsonb;
   v_total numeric := 0;
-  v_order_id uuid;
+  v_order_id bigint;
   v_order_total numeric;
   v_order_status text;
   v_order_created timestamptz;
-  v_existing_id uuid;
+  v_existing_id bigint;
   v_existing_total numeric;
   v_existing_status text;
   v_existing_created timestamptz;
@@ -262,7 +262,7 @@ begin
 end $$;
 
 create or replace function public.submit_order_payment(
-  p_order_id uuid,
+  p_order_id bigint,
   p_customer_phone text,
   p_payment_method text,
   p_payment_reference text default null,
@@ -383,7 +383,7 @@ begin
 end $$;
 
 create or replace function public.review_order_payment(
-  p_order_id uuid,
+  p_order_id bigint,
   p_decision text,
   p_reviewer text default null,
   p_note text default null
@@ -486,7 +486,7 @@ begin
 end $$;
 
 create or replace function public.set_order_status(
-  p_order_id uuid,
+  p_order_id bigint,
   p_status text,
   p_actor text default null
 )
@@ -566,7 +566,7 @@ begin
 end $$;
 
 create or replace function public.get_order_status(
-  p_order_id uuid,
+  p_order_id bigint,
   p_customer_phone text
 )
 returns jsonb
@@ -623,7 +623,7 @@ create or replace function public.record_store_event(
   p_shop_id uuid,
   p_event_type text,
   p_product_id text default null,
-  p_order_id uuid default null,
+  p_order_id bigint default null,
   p_metadata jsonb default '{}'::jsonb
 )
 returns void
@@ -644,16 +644,16 @@ begin
 end $$;
 
 revoke all on function public.place_order(uuid, text, text, jsonb, text, text, text, text) from public;
-revoke all on function public.submit_order_payment(uuid, text, text, text, text, text, text, text) from public;
-revoke all on function public.review_order_payment(uuid, text, text, text) from public;
-revoke all on function public.set_order_status(uuid, text, text) from public;
-revoke all on function public.get_order_status(uuid, text) from public;
-revoke all on function public.record_store_event(uuid, text, text, uuid, jsonb) from public;
+revoke all on function public.submit_order_payment(bigint, text, text, text, text, text, text, text) from public;
+revoke all on function public.review_order_payment(bigint, text, text, text) from public;
+revoke all on function public.set_order_status(bigint, text, text) from public;
+revoke all on function public.get_order_status(bigint, text) from public;
+revoke all on function public.record_store_event(uuid, text, text, bigint, jsonb) from public;
 
 grant execute on function public.place_order(uuid, text, text, jsonb, text, text, text, text) to anon, authenticated, service_role;
-grant execute on function public.submit_order_payment(uuid, text, text, text, text, text, text, text) to anon, authenticated, service_role;
-grant execute on function public.review_order_payment(uuid, text, text, text) to authenticated, service_role;
-grant execute on function public.set_order_status(uuid, text, text) to authenticated, service_role;
-grant execute on function public.get_order_status(uuid, text) to anon, authenticated, service_role;
-grant execute on function public.record_store_event(uuid, text, text, uuid, jsonb) to anon, authenticated, service_role;
+grant execute on function public.submit_order_payment(bigint, text, text, text, text, text, text, text) to anon, authenticated, service_role;
+grant execute on function public.review_order_payment(bigint, text, text, text) to authenticated, service_role;
+grant execute on function public.set_order_status(bigint, text, text) to authenticated, service_role;
+grant execute on function public.get_order_status(bigint, text) to anon, authenticated, service_role;
+grant execute on function public.record_store_event(uuid, text, text, bigint, jsonb) to anon, authenticated, service_role;
 grant execute on function public.od_phone_tail(text) to anon, authenticated, service_role;
