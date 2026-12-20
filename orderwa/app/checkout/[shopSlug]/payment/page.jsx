@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
+import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
+import {
+  createServerOrder,
+  ensureIdempotencyKey,
+  orderStatusHref,
+  rememberOrder,
+} from "../../../../lib/clientCheckout";
 
 const PAYMENT_OPTIONS = [
   { value: "mpesa", label: "M-Pesa", short: "M", color: "#dc2626" },
@@ -13,8 +20,8 @@ const PAYMENT_OPTIONS = [
   { value: "bank", label: "Bank", short: "B", color: "#374151" },
 ];
 
-// The public storefront lives at /store/<slug>.
-const storePath = (slug) => `/store/${slug}`;
+// The public storefront lives at /<slug>.
+const storePath = (slug) => `/${slug}`;
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -55,7 +62,13 @@ export default function PaymentPage() {
           return;
         }
 
-        if (active) setCheckout(checkoutData);
+        const verified = await verifyCheckoutCart(
+          checkoutData.shopId,
+          checkoutData.cart
+        );
+        if (active) {
+          setCheckout(ensureIdempotencyKey({ ...checkoutData, cartTotal: verified.total }));
+        }
 
         const { data, error: paymentError } = await supabase
           .from("shop_payment_methods")
@@ -105,29 +118,10 @@ export default function PaymentPage() {
     setError("");
 
     try {
-      const items = checkout.cart.map((item) => ({
-        product_id: item.id,
-        name: item.name,
-        price: Number(item.price),
-        quantity: Number(item.quantity),
-      }));
+      const order = await createServerOrder(checkout);
 
-      const { data: order, error: insertError } = await supabase
-        .from("orders")
-        .insert({
-          shop_id: checkout.shopId,
-          customer_name: checkout.name.trim(),
-          customer_phone: checkout.phone.trim(),
-          items,
-          total: Number(checkout.cartTotal),
-          status: "pending",
-        })
-        .select("id")
-        .single();
-
-      if (insertError) throw insertError;
-
-      setOrderId(order.id);
+      setOrderId(order.order_id);
+      rememberOrder(order, checkout);
       localStorage.removeItem(`cart:${shopSlug}`);
       sessionStorage.removeItem("odLinkCheckout");
       setSuccess(true);
@@ -138,6 +132,11 @@ export default function PaymentPage() {
         err?.message?.includes("Not enough stock") ||
           err?.message?.includes("Product not available") ||
           err?.message?.includes("Invalid quantity")
+          ? err.message
+          : err?.message?.includes("Could not verify products") ||
+            err?.message?.includes("no longer available") ||
+            err?.message?.includes("out of stock") ||
+            err?.message?.includes("Invalid quantity")
           ? err.message
           : "Your order could not be submitted. Please try again."
       );
@@ -176,10 +175,17 @@ export default function PaymentPage() {
             </p>
           </div>
 
+          <a
+            href={orderStatusHref({order_id: orderId}, checkout)}
+            style={styles.primaryButton}
+          >
+            Track this order
+          </a>
+
           <button
             type="button"
             onClick={() => router.push(storePath(shopSlug))}
-            style={styles.primaryButton}
+            style={styles.secondaryButton}
           >
             Back to shop
           </button>
@@ -473,6 +479,23 @@ const styles = {
     fontSize: 16,
     lineHeight: 1.5,
     fontWeight: 700,
+    cursor: "pointer",
+  },
+  secondaryButton: {
+    display: "block",
+    width: "100%",
+    boxSizing: "border-box",
+    marginTop: 10,
+    padding: 13,
+    background: "#ffffff",
+    color: "#111827",
+    border: "1px solid #d1d5db",
+    borderRadius: 9,
+    fontSize: 16,
+    lineHeight: 1.5,
+    fontWeight: 700,
+    textAlign: "center",
+    textDecoration: "none",
     cursor: "pointer",
   },
   successIcon: {

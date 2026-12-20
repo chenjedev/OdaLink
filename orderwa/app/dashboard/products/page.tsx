@@ -33,6 +33,7 @@ export default function ProductPage() {
   const [shop, setShop] = useState<Shop | null>(null);
   const [loading, setLoading] = useState(true);
   const [lang, setLang] = useState<Lang>("en");
+  const [lowOnly, setLowOnly] = useState(false);
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -105,6 +106,12 @@ export default function ProductPage() {
   }
 
   useEffect(() => {
+    try {
+      setLowOnly(sessionStorage.getItem("odProductsFilter") === "low");
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     load();
   }, [router]);
 
@@ -113,12 +120,14 @@ export default function ProductPage() {
     setEditing(null);
   }
 
-  const filtered = products.filter(
-    (p) =>
+  const filtered = products.filter((p) => {
+    const matchesSearch =
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.category ?? "").toLowerCase().includes(search.toLowerCase()) ||
-      p.id.toString().includes(search.toLowerCase())
-  );
+      p.id.toString().includes(search.toLowerCase());
+    const matchesLow = !lowOnly || (Number(p.stock) > 0 && Number(p.stock) <= 4);
+    return matchesSearch && matchesLow;
+  });
 
   if (loading) {
     return <p>{t("Loading products...", "Inapakia bidhaa...")}</p>;
@@ -140,6 +149,22 @@ export default function ProductPage() {
           <button
             className="add-product-btn"
             type="button"
+            onClick={() => {
+              const next = !lowOnly;
+              setLowOnly(next);
+              try {
+                sessionStorage.setItem("odProductsFilter", next ? "low" : "all");
+              } catch {}
+            }}
+            aria-pressed={lowOnly}
+          >
+            {lowOnly
+              ? t("Show all", "Onyesha zote")
+              : t("Low stock", "Stoo ndogo")}
+          </button>
+          <button
+            className="add-product-btn"
+            type="button"
             onClick={() => setShowForm(true)}
             disabled={!shop}
           >
@@ -147,6 +172,12 @@ export default function ProductPage() {
           </button>
         </div>
       </div>
+
+      {lowOnly && (
+        <p style={{marginBottom: "12px", color: "#b45309", fontSize: "13px"}}>
+          {t("Showing products with 4 or fewer items left.", "Zinaonyeshwa bidhaa zilizobaki 4 au chache.")}
+        </p>
+      )}
 
       {!shop && (
         <p style={{ color: "#dc2626" }}>

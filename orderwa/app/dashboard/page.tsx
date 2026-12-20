@@ -370,9 +370,9 @@ export default function DashboardPage() {
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
-  // Shop URL: domain + /store/ + slug
+  // Shop URL: domain + /slug
   const shopUrl = shop
-    ? `https://odalink.store/store/${shop.slug}`
+    ? `https://odalink.store/${shop.slug}`
     : "";
 
   // CHANGE 3: a shop is "not set up" until it has a name and a WhatsApp number.

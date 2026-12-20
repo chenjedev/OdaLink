@@ -10,15 +10,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  async redirects() {
-    return [
-      {
-        source: "/store/:slug",
-        destination: "/:slug",
-        permanent: true,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

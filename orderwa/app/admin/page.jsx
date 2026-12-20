@@ -1,12 +1,14 @@
-'use client'
+﻿'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import {
-  LayoutDashboard, Store, Bell, MessageSquare, Megaphone, Link2, Settings, Menu, X, Search,
-  CheckCircle2, AlertCircle, Power, Plus, CreditCard, LoaderCircle, ShieldCheck, ShoppingBag,
-  Activity, Clock3, LogOut, Copy, Send, ExternalLink, UserPlus, CalendarX2, PackageOpen, Sun, Moon,
-  Wallet, History, Download, Database, Eye, RefreshCw, TrendingDown, StickyNote, Target,
+  LayoutDashboard, Store, Bell, Link2, Settings, Menu, X, Search,
+  CheckCircle2, AlertCircle, Power, Plus, CreditCard, LoaderCircle, ShoppingBag,
+  Activity, Clock3, LogOut, Copy, Send, ExternalLink, UserPlus, CalendarX2, PackageOpen,
+  Wallet, History, Download, Database, Eye, RefreshCw, TrendingDown, StickyNote, Target, MoreHorizontal, PanelLeftClose, PanelLeftOpen,
+  Pencil, Trash2,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { I18N, DEFAULT_TEMPLATES } from './i18n'
@@ -17,8 +19,9 @@ const LANG_KEY = 'odalink_admin_lang'
 const THEME_KEY = 'odalink_admin_theme'
 const GOAL_KEY = 'odalink_admin_goal'
 const BACKUP_KEY = 'odalink_admin_backup'
+const READ_ALERTS_KEY = 'odalink_admin_read_alerts'
+const QUICK_LINKS_KEY = 'odalink_admin_quick_links'
 const GOAL_DEFAULT = 100000
-const AVATARS = ['🛍️', '👗', '👟', '🧵', '🏪', '👜', '🧢', '💄', '🧣', '👚']
 const EMPTY_EXTRA = { payments: [], audit: [], ordersByDay: [], shopsByWeek: [], lastOrder: {} }
 const TEMPLATE_IDS = ['expiring', 'expired', 'welcome']
 
@@ -27,8 +30,6 @@ const NAV = [
   { id: 'shops', icon: Store },
   { id: 'payments', icon: Wallet },
   { id: 'notifications', icon: Bell },
-  { id: 'reminders', icon: MessageSquare },
-  { id: 'broadcast', icon: Megaphone },
   { id: 'activity', icon: History },
   { id: 'links', icon: Link2 },
   { id: 'settings', icon: Settings },
@@ -70,6 +71,155 @@ const CSS = `
 @keyframes odl-float{0%,100%{transform:translate(0,0)}50%{transform:translate(14px,-16px)}}
 @keyframes odl-fall{from{transform:translateY(-8vh) rotate(0);opacity:1}to{transform:translateY(108vh) rotate(720deg);opacity:.9}}
 @keyframes odl-glow{0%,100%{box-shadow:0 0 0 0 rgb(16 185 129 / .5)}50%{box-shadow:0 0 0 7px rgb(16 185 129 / 0)}}
+.odl-root{
+  --odl-accent:#2563eb;
+  --odl-accent-dark:#1d4ed8;
+  --odl-navy:#172554;
+  background:#f4f6f8!important;
+  color:#172033;
+  font-feature-settings:"cv02","cv03","cv04","cv11";
+}
+.odl-root>aside.fixed{width:248px!important;border-right:1px solid #e5e9ef!important;box-shadow:0 1px 0 rgba(15,23,42,.02)}
+.odl-root>aside.fixed+*{}
+.odl-root.lg\\:pl-64{padding-left:248px!important}
+.odl-root>header{height:72px!important;border-bottom:1px solid #e5e9ef!important;background:rgba(255,255,255,.96)!important;box-shadow:0 1px 3px rgba(15,23,42,.03)}
+.odl-root>header h1{font-size:17px!important;letter-spacing:-.01em}
+.odl-root>main{max-width:1440px!important;padding-top:24px!important;padding-bottom:40px!important}
+.odl-root aside>div,.odl-root aside nav{background:#fff!important}
+.odl-root aside nav{padding:14px 12px!important}
+.odl-root aside nav button{height:44px;border-radius:8px!important;font-size:13px!important}
+.odl-root aside nav button.bg-emerald-600{background:#eff6ff!important;color:#1d4ed8!important;box-shadow:inset 3px 0 0 #2563eb}
+.odl-root aside nav button.bg-emerald-600 svg{color:#2563eb}
+.odl-root main>div>section.odl-item.relative{min-height:150px;border:1px solid #1e3a8a!important;border-radius:14px!important;background:linear-gradient(135deg,#172554 0%,#1e3a8a 65%,#1d4ed8 100%)!important;box-shadow:0 10px 30px rgba(30,58,138,.12)!important}
+.odl-root main>div>section.odl-item.relative>span{display:none!important}
+.odl-root main>div>section.odl-item.relative p{color:#fff!important}
+.odl-root main>div>section.odl-item.relative span.inline-flex{border:1px solid rgba(255,255,255,.18)!important;border-radius:7px!important;background:rgba(255,255,255,.10)!important}
+.odl-root .odl-item.odl-lift{border-radius:12px!important;border:1px solid #e3e7ed!important;box-shadow:0 1px 2px rgba(15,23,42,.04)!important;padding:20px!important}
+.odl-root .odl-item.odl-lift:hover{transform:translateY(-2px)!important;box-shadow:0 8px 22px rgba(15,23,42,.07)!important}
+.odl-root .odl-item.odl-lift>div>div{background:#eff6ff!important;border-radius:9px!important;color:#2563eb!important;box-shadow:none!important}
+.odl-root .odl-item.odl-lift p.text-3xl{font-size:30px!important;letter-spacing:-.04em!important}
+.odl-root section.overflow-hidden.rounded-2xl{border-radius:12px!important;border-color:#e3e7ed!important;box-shadow:0 1px 2px rgba(15,23,42,.04)!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child{background:#fff;border-bottom:1px solid #edf0f4!important;padding:16px 20px!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child h2{font-size:14px!important;letter-spacing:-.01em!important}
+.odl-root section.overflow-hidden.rounded-2xl table th{height:44px;background:#f8fafc!important;color:#64748b!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.04em}
+.odl-root section.overflow-hidden.rounded-2xl table td{border-bottom-color:#edf0f4!important}
+.odl-root section.overflow-hidden.rounded-2xl table tbody tr:hover{background:#f8fafc!important}
+.odl-root button.bg-emerald-600{border-color:#2563eb!important;background:#2563eb!important}
+.odl-root button.bg-emerald-600:hover{background:#1d4ed8!important}
+.odl-root .text-emerald-600,.odl-root .text-emerald-700{color:#2563eb!important}
+.odl-root .bg-emerald-50{background:#eff6ff!important}
+.odl-root .bg-emerald-100{background:#dbeafe!important}
+.odl-root .focus\\:ring-emerald-500:focus,.odl-root .focus-visible\\:ring-emerald-500:focus-visible{--tw-ring-color:#3b82f6!important}
+.odl-root input:focus,.odl-root select:focus{border-color:#93c5fd!important;box-shadow:0 0 0 3px rgba(59,130,246,.12)!important}
+.odl-root .rounded-3xl{border-radius:14px!important}
+.odl-root .odl-bar.bg-emerald-500{background:#2563eb!important}
+.odl-root .odl-bar.bg-violet-500{background:#64748b!important}
+.odl-root .odl-row:hover{background:#f8fafc!important}
+.odl-root .odl-avatar{border-radius:8px!important}
+.odl-dark{background:#0f172a!important}
+.odl-dark aside.fixed,.odl-dark aside>div,.odl-dark aside nav,.odl-dark>header{background:#111827!important;border-color:#24324a!important}
+.odl-dark section.overflow-hidden.rounded-2xl,.odl-dark .odl-item.odl-lift{background:#111827!important;border-color:#24324a!important}
+.odl-dark section.overflow-hidden.rounded-2xl>div:first-child{background:#111827!important;border-color:#24324a!important}
+.odl-root{
+  background:
+    radial-gradient(circle at 82% 8%,rgba(99,102,241,.10),transparent 18rem),
+    radial-gradient(circle at 20% 100%,rgba(16,185,129,.06),transparent 24rem),
+    #090d18!important;
+  color:#edf2f7!important;
+}
+.odl-root>aside.fixed,
+.odl-root aside>div,
+.odl-root aside nav,
+.odl-root>header{
+  background:#0d1321!important;
+  border-color:#1c2638!important;
+}
+.odl-root>header{
+  height:68px!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.12)!important;
+  backdrop-filter:blur(18px)!important;
+}
+.odl-root>header h1{color:#f8fafc!important;font-size:15px!important}
+.odl-root aside nav button{
+  height:43px!important;margin:2px 0;border:1px solid transparent!important;
+  color:#8090a8!important;border-radius:9px!important;
+  transition:all .18s ease!important;
+}
+.odl-root aside nav button:hover{background:#131d2e!important;color:#dbe7f8!important;border-color:#26344b!important}
+.odl-root aside nav button.bg-emerald-600{
+  background:linear-gradient(90deg,rgba(96,165,250,.16),rgba(96,165,250,.06))!important;
+  color:#93c5fd!important;border-color:rgba(96,165,250,.16)!important;
+  box-shadow:inset 2px 0 0 #60a5fa!important;
+}
+.odl-root aside nav button.bg-emerald-600 svg{color:#93c5fd!important}
+.odl-root main{max-width:1380px!important}
+.odl-root main>div>section.odl-item.relative{
+  min-height:164px!important;
+  border:1px solid rgba(129,140,248,.20)!important;
+  border-radius:16px!important;
+  background:
+    linear-gradient(120deg,rgba(99,102,241,.92),rgba(79,70,229,.88) 48%,rgba(14,165,233,.78))!important;
+  box-shadow:0 18px 45px rgba(4,8,20,.28)!important;
+}
+.odl-root main>div>section.odl-item.relative p:first-of-child,
+.odl-root main>div>section.odl-item.relative p{color:#fff!important;text-shadow:0 1px 14px rgba(15,23,42,.18)}
+.odl-root main>div>section.odl-item.relative span.inline-flex{
+  border:1px solid rgba(255,255,255,.18)!important;border-radius:8px!important;
+  background:rgba(8,15,32,.18)!important;
+}
+.odl-root .odl-item.odl-lift{
+  position:relative!important;overflow:hidden;border:1px solid #202b3d!important;
+  border-radius:14px!important;background:#111827!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.12)!important;padding:18px!important;
+}
+.odl-root .odl-item.odl-lift:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#64748b}
+.odl-root .odl-item.odl-lift:nth-of-type(1):before{background:#60a5fa}
+.odl-root .odl-item.odl-lift:nth-of-type(2):before{background:#34d399}
+.odl-root .odl-item.odl-lift:nth-of-type(3):before{background:#a78bfa}
+.odl-root .odl-item.odl-lift:nth-of-type(4):before{background:#fb923c}
+.odl-root .odl-item.odl-lift>div>div{
+  background:#1a2435!important;border:1px solid #29374d!important;
+  color:#a5b4fc!important;border-radius:10px!important;
+}
+.odl-root .odl-item.odl-lift p.text-sm,.odl-root .odl-item.odl-lift p.text-xs{color:#8e9db4!important}
+.odl-root .odl-item.odl-lift p.text-3xl{color:#f8fafc!important;font-size:32px!important}
+.odl-root section.overflow-hidden.rounded-2xl{
+  border:1px solid #202b3d!important;border-radius:14px!important;
+  background:#111827!important;box-shadow:0 10px 30px rgba(0,0,0,.10)!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child{
+  background:#111827!important;border-bottom:1px solid #202b3d!important;padding:15px 18px!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child h2{color:#e8eef7!important;font-size:14px!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child p{color:#8391a7!important}
+.odl-root section.overflow-hidden.rounded-2xl table th{
+  height:42px!important;background:#0d1321!important;color:#718096!important;
+  border-bottom:1px solid #202b3d!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl table td{border-bottom:1px solid #1d2838!important;color:#cbd5e1!important}
+.odl-root section.overflow-hidden.rounded-2xl table tbody tr:hover{background:#151e2e!important}
+.odl-root .odl-row:hover{background:#151e2e!important}
+.odl-root .odl-avatar{background:#1a2435!important;border:1px solid #29374d!important;border-radius:9px!important}
+.odl-root .bg-slate-50,.odl-root .bg-slate-100{background:#172033!important}
+.odl-root .bg-white{background:#111827!important}
+.odl-root .text-slate-900,.odl-root .text-slate-800{color:#edf2f7!important}
+.odl-root .text-slate-700,.odl-root .text-slate-600,.odl-root .text-slate-500,.odl-root .text-slate-400{color:#8e9db4!important}
+.odl-root .border-slate-100,.odl-root .border-slate-200,.odl-root .divide-slate-100>*+*{border-color:#202b3d!important}
+.odl-root .border-slate-200:where(input),.odl-root input,.odl-root select{background:#0d1321!important;border-color:#26344a!important;color:#dce6f5!important}
+.odl-root input::placeholder{color:#65748a!important}
+.odl-root button.bg-emerald-600{border:1px solid #4f46e5!important;background:#4f46e5!important}
+.odl-root button.bg-emerald-600:hover{background:#4338ca!important}
+.odl-root .odl-bar.bg-emerald-500{background:linear-gradient(180deg,#818cf8,#4f46e5)!important}
+.odl-root .odl-bar.bg-violet-500{background:linear-gradient(180deg,#38bdf8,#0284c7)!important}
+.odl-root .odl-bar.bg-slate-200{background:#1f2a3d!important}
+.odl-root .text-emerald-600,.odl-root .text-emerald-700{color:#a5b4fc!important}
+.odl-root .bg-emerald-50,.odl-root .bg-emerald-100{background:#17203a!important}
+@media (max-width:1023px){
+.odl-root.lg\\:pl-64{padding-left:0!important}
+.odl-root>header{height:64px!important;padding-left:12px!important;padding-right:12px!important}
+.odl-root>main{padding:16px 12px 32px!important}
+.odl-root main>div>section.odl-item.relative{min-height:132px;padding:20px!important}
+}
 @media (prefers-reduced-motion:no-preference){
 .odl-view{animation:odl-in .35s ease both}
 .odl-item{animation:odl-in .45s ease both}
@@ -89,6 +239,1088 @@ const CSS = `
 .odl-row:hover .odl-avatar{transform:rotate(-10deg) scale(1.15)}
 .odl-bar{transition:height .5s cubic-bezier(.2,.8,.2,1)}
 }
+
+/* AppDashboard-inspired operating workspace */
+.odl-root{
+  --ad-bg:#050505;
+  --ad-sidebar:#090909;
+  --ad-header:#090909;
+  --ad-panel:#111111;
+  --ad-panel-soft:#171717;
+  --ad-line:#292929;
+  --ad-muted:#9a9a9a;
+  --ad-blue:#b5b5b5;
+  background:var(--ad-bg)!important;
+  color:#edf4ff!important;
+  color-scheme:dark;
+  font-family:var(--font-manrope),'Segoe UI',sans-serif!important;
+}
+.odl-root>aside.fixed{width:268px!important;border-right:1px solid var(--ad-line)!important;background:var(--ad-sidebar)!important}
+.odl-root.lg\\:pl-64{padding-left:268px!important}
+.odl-root>aside.fixed>div,.odl-root aside nav{background:var(--ad-sidebar)!important}
+.odl-root aside nav{padding:18px 14px!important}
+.odl-root aside nav button{
+  height:48px!important;margin:1px 0;border:1px solid transparent!important;border-radius:9px!important;
+  padding:0 14px!important;color:#99a9bf!important;font-size:13px!important;
+}
+.odl-root aside nav button:hover{background:#18253a!important;border-color:#293a55!important;color:#dde8f7!important}
+.odl-root aside nav button.bg-emerald-600{
+  background:#17243a!important;border-color:#2a3a55!important;color:#87aaff!important;
+  box-shadow:inset 3px 0 0 var(--ad-blue)!important;
+}
+.odl-root aside nav button.bg-emerald-600 svg{color:#87aaff!important}
+.odl-root>header{
+  height:72px!important;border-bottom:1px solid var(--ad-line)!important;
+  background:rgba(15,26,43,.97)!important;padding:0 24px!important;
+  box-shadow:0 8px 24px rgba(2,6,23,.14)!important;
+}
+.odl-root>header h1{color:#f7faff!important;font-size:15px!important;font-weight:800!important}
+.odl-root>header button,.odl-root>header [role=group]{border-color:var(--ad-line)!important;color:#9babc1!important}
+.odl-root>header [role=group]{border-radius:9px!important;background:#10192a!important}
+.odl-root>main{max-width:1420px!important;padding:34px 28px 48px!important}
+.odl-root main>div>section.odl-item.relative{
+  min-height:178px!important;border:1px solid #29405f!important;border-radius:14px!important;
+  background:linear-gradient(135deg,#18284b 0%,#16253f 62%,#18233a 100%)!important;
+  box-shadow:0 20px 44px rgba(2,6,23,.16)!important;padding:34px 36px!important;
+}
+.odl-root main>div>section.odl-item.relative:before{
+  content:'COMMAND CENTER';display:block;margin-bottom:12px;
+  color:#7ca8ff!important;font-size:12px;font-weight:800;letter-spacing:.12em;
+}
+.odl-root main>div>section.odl-item.relative>span{display:none!important}
+.odl-root main>div>section.odl-item.relative p.text-2xl{
+  color:#f7faff!important;font-size:42px!important;line-height:1.05!important;
+  font-weight:800!important;letter-spacing:-.035em!important;
+}
+.odl-root main>div>section.odl-item.relative p.mt-2{
+  max-width:720px;color:#a7b4c8!important;font-size:16px!important;line-height:1.55!important;
+}
+.odl-root main>div>section.odl-item.relative .odl-wave{display:none!important}
+.odl-root main>div>section.odl-item.relative span.inline-flex{
+  border:0!important;border-radius:7px!important;background:#1d3159!important;
+  color:#b9c8df!important;padding:8px 10px!important;
+}
+.odl-root .odl-item.odl-lift{
+  border:1px solid var(--ad-line)!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#15243a,#111d30)!important;
+  box-shadow:0 14px 34px rgba(2,6,23,.10)!important;padding:20px!important;
+}
+.odl-root .odl-item.odl-lift:hover{transform:translateY(-3px)!important;box-shadow:0 18px 38px rgba(2,6,23,.18)!important}
+.odl-root .odl-item.odl-lift>div>div{
+  width:44px!important;height:44px!important;border-radius:11px!important;
+  background:#18283f!important;border:1px solid #2a3b56!important;box-shadow:none!important;color:#75a2ff!important;
+}
+.odl-root .odl-item.odl-lift p.text-sm{color:#98a7bc!important;font-size:13px!important;font-weight:700!important}
+.odl-root .odl-item.odl-lift p.text-xs{color:#75859c!important}
+.odl-root .odl-item.odl-lift p.text-3xl{color:#f7faff!important;font-size:30px!important;line-height:1!important;letter-spacing:-.025em!important}
+.odl-root section.overflow-hidden.rounded-2xl{
+  border:1px solid var(--ad-line)!important;border-radius:13px!important;
+  background:var(--ad-panel)!important;box-shadow:0 10px 30px rgba(2,6,23,.10)!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child{
+  min-height:72px;background:transparent!important;border-bottom:1px solid var(--ad-line)!important;padding:16px 20px!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child h2{color:#edf4ff!important;font-size:14px!important;font-weight:800!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child p{color:#8292a8!important}
+.odl-root section.overflow-hidden.rounded-2xl table th{
+  height:48px!important;background:#0f1a2b!important;color:#7f8fa6!important;
+  border-bottom:1px solid var(--ad-line)!important;text-transform:uppercase;font-size:10px!important;letter-spacing:.055em;
+}
+.odl-root section.overflow-hidden.rounded-2xl table td{border-bottom:1px solid #1d2b40!important;color:#c9d5e6!important}
+.odl-root section.overflow-hidden.rounded-2xl table tbody tr:hover{background:#16243a!important}
+.odl-root .odl-row:hover{background:#16243a!important}
+.odl-root .odl-avatar{background:#1b2a42!important;border:1px solid #2a3b56!important;border-radius:9px!important}
+.odl-root .bg-slate-50,.odl-root .bg-slate-100{background:#17243a!important}
+.odl-root .bg-white{background:var(--ad-panel)!important}
+.odl-root .text-slate-900,.odl-root .text-slate-800{color:#edf4ff!important}
+.odl-root .text-slate-700,.odl-root .text-slate-600,.odl-root .text-slate-500,.odl-root .text-slate-400{color:#91a0b6!important}
+.odl-root .border-slate-100,.odl-root .border-slate-200,.odl-root .divide-slate-100>*+*{border-color:var(--ad-line)!important}
+.odl-root input,.odl-root select{background:#0f1929!important;border-color:#2a3a55!important;color:#dfe9f7!important}
+.odl-root input::placeholder{color:#718097!important}
+.odl-root input:focus,.odl-root select:focus{border-color:#6b94ef!important;box-shadow:0 0 0 3px rgba(91,140,255,.12)!important}
+.odl-root button.bg-emerald-600{border-color:#638df8!important;background:#638df8!important;color:#fff!important}
+.odl-root button.bg-emerald-600:hover{background:#527deb!important}
+.odl-root .text-emerald-600,.odl-root .text-emerald-700{color:#82a9ff!important}
+.odl-root .bg-emerald-50,.odl-root .bg-emerald-100{background:#17243a!important}
+.odl-root .odl-bar.bg-emerald-500{background:linear-gradient(180deg,#7aa4ff,#4f80ed)!important}
+.odl-root .odl-bar.bg-violet-500{background:linear-gradient(180deg,#9b8cff,#7865e8)!important}
+.odl-root .odl-bar.bg-slate-200{background:#1e2d43!important}
+.odl-root .bg-red-50,.odl-root .bg-amber-50,.odl-root .bg-blue-50,.odl-root .bg-violet-50{background:#17243a!important}
+.odl-root button.border-slate-600,
+.odl-root .border-slate-600{border-color:#26364e!important}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y{
+  background:#111e32!important;
+  padding:10px!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li{
+  border:1px solid #26364e!important;
+  border-radius:10px!important;
+  background:#17243a!important;
+  overflow:hidden;
+  margin-bottom:8px;
+}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li:last-child{margin-bottom:0}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button{
+  background:#17243a!important;
+  color:#edf4ff!important;
+  min-height:64px;
+}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button:hover{background:#1b2a42!important}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button p,
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button span{
+  color:#edf4ff!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button p.text-xs,
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button p.text-slate-500{
+  color:#91a2ba!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button .bg-slate-100,
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button .bg-slate-50{
+  background:#26364e!important;
+  color:#edf4ff!important;
+}
+@media (max-width:1023px){
+.odl-root.lg\\:pl-64{padding-left:0!important}
+.odl-root>header{height:64px!important;padding:0 12px!important}
+.odl-root>header h1{font-size:14px!important}
+.odl-root>main{padding:18px 12px 32px!important}
+.odl-root main>div>section.odl-item.relative{min-height:150px!important;padding:24px 20px!important}
+.odl-root main>div>section.odl-item.relative p.text-2xl{font-size:30px!important}
+.odl-root main>div>section.odl-item.relative p.mt-2{font-size:13px!important}
+}
+
+/* Compact sidebar rail */
+.odl-sidebar-collapsed>aside.fixed{width:72px!important}
+.odl-sidebar-collapsed.lg\\:pl-64{padding-left:72px!important}
+.odl-sidebar-collapsed>aside.fixed .odl-sidebar-label,
+.odl-sidebar-collapsed>aside.fixed .odl-nav-label,
+.odl-sidebar-collapsed>aside.fixed .odl-nav-badge,
+.odl-sidebar-collapsed>aside.fixed>div>div:last-child{display:none!important}
+.odl-sidebar-collapsed>aside.fixed>div>div:first-child{justify-content:center!important;padding-left:8px!important;padding-right:8px!important}
+.odl-sidebar-collapsed>aside.fixed>div>div:first-child{
+  height:72px!important;
+  flex-direction:row!important;
+  justify-content:center!important;
+  align-items:center!important;
+  padding:0!important;
+  border-bottom:1px solid var(--ad-line)!important;
+}
+.odl-sidebar-collapsed>aside.fixed>div>div:first-child>button[aria-label="OdaLink"]{
+  display:flex!important;width:36px!important;height:36px!important;padding:4px!important;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+}
+.odl-sidebar-collapsed>aside.fixed>div>div:first-child>button[aria-label="OdaLink"] img{
+  display:block!important;
+  border-radius:10px!important;
+  box-shadow:0 8px 18px rgba(99,141,248,.18)!important;
+}
+.odl-sidebar-collapsed>aside.fixed .odl-sidebar-toggle{
+  display:none!important;
+}
+.odl-sidebar-collapsed>aside.fixed .odl-sidebar-toggle{margin:0!important}
+.odl-sidebar-collapsed>aside.fixed nav{padding:18px 10px!important}
+.odl-sidebar-collapsed>aside.fixed nav button{
+  display:flex!important;
+  width:52px!important;
+  height:52px!important;
+  min-height:52px!important;
+  justify-content:center!important;
+  align-items:center!important;
+  padding:0!important;
+  margin:2px 0!important;
+  border-radius:10px!important;
+  overflow:visible!important;
+  color:#64748b!important;
+}
+.odl-sidebar-collapsed>aside.fixed nav button svg{
+  display:block!important;
+  width:21px!important;
+  height:21px!important;
+  flex:none!important;
+  opacity:1!important;
+  visibility:visible!important;
+  color:currentColor!important;
+  stroke-width:2!important;
+}
+.odl-sidebar-collapsed>aside.fixed nav button[aria-current="page"]{
+  background:#eef1f4!important;
+  color:#334155!important;
+  border:1px solid #dde3e8!important;
+  box-shadow:inset 3px 0 0 #94a3b8!important;
+}
+.odl-root:not(.odl-light).odl-sidebar-collapsed>aside.fixed nav button{
+  color:#b0bac9!important;
+}
+.odl-root:not(.odl-light).odl-sidebar-collapsed>aside.fixed nav button[aria-current="page"]{
+  background:#26364e!important;
+  color:#f1f5f9!important;
+  border-color:#26364e!important;
+  box-shadow:inset 3px 0 0 #94a3b8!important;
+}
+.odl-sidebar-expanded>aside.fixed{width:268px!important}
+.odl-sidebar-expanded.lg\\:pl-64{padding-left:268px!important}
+.odl-sidebar-expanded>aside.fixed nav button{justify-content:flex-start!important}
+.odl-sidebar-expanded>aside.fixed .odl-nav-label{display:inline!important}
+.odl-sidebar-toggle{border:1px solid transparent!important}
+
+/* Clean shop rows and action menus */
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li{border:0!important}
+.odl-shop-menu{
+  background:#111e32!important;
+  border-color:#26364e!important;
+  box-shadow:0 18px 42px rgba(2,6,23,.42)!important;
+}
+.odl-shop-menu button,
+.odl-shop-menu-item,
+.odl-shop-menu-primary,
+.odl-shop-menu-danger{
+  display:flex;width:100%;height:38px;align-items:center;gap:9px;
+  border:0;border-radius:8px;background:transparent;padding:0 10px;
+  color:#dce7f7;font-size:12px;text-align:left;
+}
+.odl-shop-menu button:hover,
+.odl-shop-menu-item:hover{background:#1b2a42!important}
+.odl-shop-menu-primary{color:#93c5fd!important}
+.odl-shop-menu-danger{color:#fca5a5!important}
+.odl-shop-menu-primary:hover,.odl-shop-menu-danger:hover{background:#1b2a42!important}
+.odl-root .odl-shop-menu-button,.odl-root .odl-shop-view{border-color:#26364e!important}
+
+/* Remove white drawer and make it theme-native */
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]{
+  background:#111e32!important;border-left:1px solid #26364e!important;color:#edf4ff!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]>div:first-child{
+  background:#111e32!important;border-bottom:0!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] .bg-slate-50,
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] .bg-slate-100{
+  background:#17243a!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] .text-slate-500,
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] .text-slate-400{
+  color:#91a2ba!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] .text-slate-900,
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] h2,
+.odl-root [role="dialog"][aria-labelledby="drawer-title"] p{
+  color:#edf4ff!important;
+}
+
+/* Light theme */
+.odl-root.odl-light{
+  --ad-bg:#f4f7fb;
+  --ad-sidebar:#ffffff;
+  --ad-header:#ffffff;
+  --ad-panel:#ffffff;
+  --ad-panel-soft:#f8fafc;
+  --ad-line:#dfe6ef;
+  --ad-muted:#64748b;
+  background:var(--ad-bg)!important;
+  color:#172033!important;
+  color-scheme:light;
+}
+.odl-root.odl-light>aside.fixed,.odl-root.odl-light>aside.fixed>div,.odl-root.odl-light aside nav,
+.odl-root.odl-light>header{background:#fff!important;border-color:#e2e8f0!important}
+.odl-root.odl-light>header h1,.odl-root.odl-light .text-slate-900,.odl-root.odl-light .text-slate-800{color:#172033!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl,.odl-root.odl-light .odl-item.odl-lift{
+  background:#fff!important;border-color:#e2e8f0!important;
+}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl>div:first-child{background:#fff!important;border-color:#edf2f7!important}
+.odl-root.odl-light .text-slate-700,.odl-root.odl-light .text-slate-600,.odl-root.odl-light .text-slate-500,.odl-root.odl-light .text-slate-400{color:#64748b!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y{background:#fff!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button{background:#fff!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button p,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button span{color:#172033!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button p.text-xs,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button p.text-slate-500{color:#64748b!important}
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"]{background:#fff!important;border-left:1px solid #e2e8f0!important;color:#172033!important}
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"]>div:first-child{background:#fff!important}
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"] h2,
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"] p{color:#172033!important}
+.odl-root.odl-light .odl-shop-menu{background:#fff!important;border-color:#dfe6ef!important}
+.odl-root.odl-light .odl-shop-menu button{color:#334155!important}
+.odl-root.odl-light .odl-shop-menu button:hover{background:#f1f5f9!important}
+.odl-status-active{background:#ecfdf5!important;color:#047857!important;border:1px solid #a7f3d0!important;box-shadow:none!important}
+.odl-status-disabled{background:#fef2f2!important;color:#b91c1c!important;border:1px solid #fecaca!important;box-shadow:none!important}
+.odl-status-expired{background:#fff1f2!important;color:#be123c!important;border:1px solid #fecdd3!important;box-shadow:none!important}
+.odl-status-expiring{background:#fffbeb!important;color:#b45309!important;border:1px solid #fde68a!important;box-shadow:none!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl table td,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl table td p{
+  color:#334155!important;
+}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl table th{background:#f1f5f9!important;color:#64748b!important;border-color:#e2e8f0!important}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl table tbody tr:hover{background:#f1f5f9!important}
+.odl-root:not(.odl-light) .odl-status-active{background:rgba(16,185,129,.14)!important;color:#6ee7b7!important;border-color:rgba(52,211,153,.28)!important}
+.odl-root:not(.odl-light) .odl-status-disabled{background:rgba(239,68,68,.13)!important;color:#fca5a5!important;border-color:rgba(248,113,113,.25)!important}
+.odl-root:not(.odl-light) .odl-status-expired{background:rgba(244,63,94,.13)!important;color:#fda4af!important;border-color:rgba(251,113,133,.25)!important}
+.odl-root:not(.odl-light) .odl-status-expiring{background:rgba(245,158,11,.14)!important;color:#fcd34d!important;border-color:rgba(251,191,36,.28)!important}
+.odl-root aside nav button:hover,
+.odl-root aside nav button[aria-current="page"]:not(.odl-tap){
+  background:#eef1f4!important;
+  border-color:#e1e5e9!important;
+  color:#475569!important;
+  box-shadow:none!important;
+}
+.odl-root:not(.odl-light) aside nav button:hover,
+.odl-root:not(.odl-light) aside nav button[aria-current="page"]{
+  background:#26364e!important;
+  border-color:#26364e!important;
+  color:#e9eef6!important;
+  box-shadow:inset 3px 0 0 #b6bcc5!important;
+}
+.odl-root aside nav button:focus-visible{
+  background:#eef1f4!important;
+  border-color:#dfe5ec!important;
+  color:#475569!important;
+  box-shadow:0 0 0 2px #cbd5e1!important;
+}
+.odl-root:not(.odl-light) aside nav button:focus-visible{
+  background:#26364e!important;
+  border-color:#9aa4b2!important;
+  color:#f1f5f9!important;
+  box-shadow:0 0 0 2px #4b5563!important;
+}
+.odl-root .odl-link-action:hover{background:#eef1f4!important;border-color:#e1e5e9!important;color:#475569!important}
+.odl-root .odl-link-editor .odl-tap,
+.odl-root .odl-link-editor input{border-color:#dfe5ec!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child h2,
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child p{
+  opacity:1!important;
+}
+.odl-root .odl-item.odl-lift.odl-link-card,
+.odl-root [data-quick-link]{border:0!important;box-shadow:none!important}
+.odl-root [data-quick-link]:before{display:none!important}
+.odl-root .odl-item.odl-lift:hover,
+.odl-root button:hover,
+.odl-root a:hover,
+.odl-root tr:hover,
+.odl-root li:hover{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease!important;
+}
+.odl-root aside nav button:hover,
+.odl-root>header button:hover,
+.odl-root section.overflow-hidden.rounded-2xl ul.divide-y>li>button:hover,
+.odl-root section.overflow-hidden.rounded-2xl table tbody tr:hover,
+.odl-root .odl-row:hover,
+.odl-root .odl-item.odl-lift:hover,
+.odl-root .odl-link-action:hover,
+.odl-root .odl-shop-menu button:hover{
+  background:#26364e!important;
+  border-color:#26364e!important;
+  color:#edf4ff!important;
+}
+.odl-root.odl-light aside nav button:hover,
+.odl-root.odl-light>header button:hover,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl ul.divide-y>li>button:hover,
+.odl-root.odl-light section.overflow-hidden.rounded-2xl table tbody tr:hover,
+.odl-root.odl-light .odl-row:hover,
+.odl-root.odl-light .odl-item.odl-lift:hover,
+.odl-root.odl-light .odl-link-action:hover,
+.odl-root.odl-light .odl-shop-menu button:hover{
+  background:#eef1f4!important;
+  border-color:#dfe5ec!important;
+  color:#334155!important;
+}
+.odl-root .odl-link-action{border:1px solid transparent!important}
+.odl-root .odl-link-editor{
+  background:#111e32!important;
+  border-color:#26364e!important;
+  color:#edf4ff!important;
+}
+.odl-root.odl-light .odl-link-editor{
+  background:#fff!important;
+  border-color:#dfe6ef!important;
+  color:#172033!important;
+}
+.odl-root .odl-link-editor{
+  max-width:460px!important;
+  border-radius:18px!important;
+  padding:22px!important;
+  border:1px solid #334155!important;
+  background:#111827!important;
+  box-shadow:0 24px 80px rgba(2,6,23,.55)!important;
+  animation:odl-pop .18s ease-out both;
+}
+.odl-root.odl-light .odl-link-editor{
+  border-color:#dfe6ef!important;
+  background:#fff!important;
+  box-shadow:0 24px 70px rgba(15,23,42,.18)!important;
+}
+.odl-root .odl-link-editor .odl-field-label{color:#94a3b8!important}
+.odl-root.odl-light .odl-link-editor .odl-field-label{color:#475569!important}
+.odl-root .odl-link-field{
+  height:48px!important;
+  border-width:1px!important;
+  border-radius:11px!important;
+  background:#1f2937!important;
+  border-color:#374151!important;
+  color:#f8fafc!important;
+  font-size:14px!important;
+}
+.odl-root.odl-light .odl-link-field{
+  background:#f8fafc!important;
+  border-color:#dfe6ef!important;
+  color:#172033!important;
+}
+.odl-root .odl-link-field::placeholder{color:#64748b!important}
+.odl-root .odl-link-field:focus{
+  border-color:#94a3b8!important;
+  box-shadow:0 0 0 3px rgba(148,163,184,.14)!important;
+}
+.odl-root .odl-link-modal-close{
+  border:1px solid #334155!important;
+  background:#1f2937!important;
+  color:#94a3b8!important;
+}
+.odl-root .odl-link-modal-close:hover{
+  background:#334155!important;
+  color:#fff!important;
+}
+.odl-root.odl-light .odl-link-modal-close{
+  border-color:#dfe6ef!important;
+  background:#f8fafc!important;
+  color:#64748b!important;
+}
+
+/* Final premium pass: consistent surfaces, controls, states and motion */
+.odl-root{
+  letter-spacing:-.006em;
+  isolation:isolate;
+}
+.odl-root>aside.fixed{box-shadow:18px 0 50px rgba(2,8,23,.10)!important}
+.odl-root>header{backdrop-filter:blur(18px)!important}
+.odl-root>header button,
+.odl-root>header [role=group]{border-radius:10px!important}
+.odl-root>main{scroll-behavior:smooth}
+.odl-root>main .odl-view{max-width:1320px;margin:0 auto}
+.odl-root section.overflow-hidden.rounded-2xl,
+.odl-root .odl-item.odl-lift,
+.odl-root [role="dialog"]{box-shadow:0 14px 34px rgba(2,8,23,.12)!important}
+.odl-root section.overflow-hidden.rounded-2xl{backdrop-filter:blur(12px)}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child{
+  min-height:68px!important;
+  padding:14px 18px!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child h2{
+  font-size:15px!important;
+  line-height:1.25!important;
+}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child p{
+  font-size:12px!important;
+  line-height:1.45!important;
+}
+.odl-root input,
+.odl-root select,
+.odl-root textarea{
+  border-radius:10px!important;
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease!important;
+}
+.odl-root input:focus,
+.odl-root select:focus,
+.odl-root textarea:focus{
+  outline:none!important;
+  border-color:#94a3b8!important;
+  box-shadow:0 0 0 3px rgba(148,163,184,.12)!important;
+}
+.odl-root button,
+.odl-root a,
+.odl-root [role="button"]{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease!important;
+}
+.odl-root button:active,
+.odl-root a:active,
+.odl-root [role="button"]:active{transform:translateY(1px)}
+.odl-root button:focus-visible,
+.odl-root a:focus-visible,
+.odl-root [role="button"]:focus-visible{
+  outline:none!important;
+  box-shadow:0 0 0 2px #94a3b8!important;
+}
+.odl-root aside nav button{
+  position:relative;
+  border-radius:9px!important;
+}
+.odl-root aside nav button[aria-current="page"]{
+  font-weight:760!important;
+}
+.odl-root aside nav button[aria-current="page"]:before{
+  content:'';
+  position:absolute;
+  left:-14px;
+  top:9px;
+  bottom:9px;
+  width:3px;
+  border-radius:0 3px 3px 0;
+  background:#64748b;
+}
+.odl-root aside nav button .odl-nav-badge{
+  min-width:22px;
+  text-align:center;
+  background:#ef4444!important;
+  color:#fff!important;
+}
+.odl-root .odl-item.odl-lift{
+  min-height:118px;
+}
+.odl-root .odl-item.odl-lift p.text-3xl{
+  margin-top:18px!important;
+}
+.odl-root table{border-collapse:separate;border-spacing:0}
+.odl-root table th{
+  font-weight:750!important;
+  letter-spacing:.07em!important;
+}
+.odl-root table tbody tr{transition:background .16s ease,transform .16s ease}
+.odl-root table tbody tr:hover td:first-child{border-left:2px solid #94a3b8!important}
+.odl-root table tbody td:first-child{border-left:2px solid transparent!important}
+.odl-root .odl-status-active,
+.odl-root .odl-status-disabled,
+.odl-root .odl-status-expired,
+.odl-root .odl-status-expiring{
+  border-radius:999px!important;
+  border-width:1px!important;
+  min-height:26px;
+  padding:4px 9px!important;
+  font-size:11px!important;
+  font-weight:800!important;
+  box-shadow:none!important;
+}
+.odl-root .odl-status-active{background:rgba(16,185,129,.14)!important;color:#5ee0ad!important;border-color:rgba(52,211,153,.24)!important}
+.odl-root .odl-status-disabled{background:rgba(239,68,68,.13)!important;color:#f7a0a0!important;border-color:rgba(248,113,113,.24)!important}
+.odl-root .odl-status-expired{background:rgba(244,63,94,.13)!important;color:#fda4af!important;border-color:rgba(251,113,133,.24)!important}
+.odl-root .odl-status-expiring{background:rgba(245,158,11,.13)!important;color:#fbd17a!important;border-color:rgba(251,191,36,.24)!important}
+.odl-root.odl-light .odl-status-active{background:#ecfdf5!important;color:#047857!important;border-color:#a7f3d0!important}
+.odl-root.odl-light .odl-status-disabled{background:#fef2f2!important;color:#b91c1c!important;border-color:#fecaca!important}
+.odl-root.odl-light .odl-status-expired{background:#fff1f2!important;color:#be123c!important;border-color:#fecdd3!important}
+.odl-root.odl-light .odl-status-expiring{background:#fffbeb!important;color:#b45309!important;border-color:#fde68a!important}
+.odl-root [data-quick-link],
+.odl-root [data-quick-link] > a{
+  border:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+}
+.odl-root [data-quick-link]{
+  min-height:118px;
+  border:1px solid var(--ad-line)!important;
+  border-radius:12px!important;
+  padding:16px!important;
+  background:transparent!important;
+}
+.odl-root [data-quick-link]:hover{
+  background:rgba(148,163,184,.12)!important;
+  border-color:#b0bac7!important;
+  transform:translateY(-2px)!important;
+}
+.odl-root .odl-link-action{
+  border:1px solid var(--ad-line)!important;
+  background:#26364e!important;
+  color:#f1f5f9!important;
+  box-shadow:0 4px 12px rgba(2,8,23,.10)!important;
+}
+.odl-root.odl-light .odl-link-action{
+  background:#f8fafc!important;
+  border-color:#dfe6ef!important;
+  color:#475569!important;
+}
+.odl-root .odl-language-toggle{
+  background:#26364e!important;
+  border-color:#3a4658!important;
+  color:#edf4ff!important;
+  letter-spacing:.04em;
+}
+.odl-root.odl-light .odl-language-toggle{
+  background:#f1f5f9!important;
+  border-color:#dfe6ef!important;
+  color:#334155!important;
+}
+.odl-root .odl-link-edit{
+  width:42px!important;
+  height:42px!important;
+  background:#e8edf3!important;
+  border:1px solid #cbd5e1!important;
+  color:#64748b!important;
+}
+.odl-root .odl-link-delete{
+  width:42px!important;
+  height:42px!important;
+  background:#fff1f2!important;
+  border:1px solid #fecdd3!important;
+  color:#e11d48!important;
+}
+.odl-root .odl-link-edit svg,
+.odl-root .odl-link-delete svg{
+  width:22px!important;
+  height:22px!important;
+  stroke-width:2.5!important;
+}
+.odl-root .odl-link-edit:hover{
+  background:#94a3b8!important;
+  border-color:#94a3b8!important;
+  color:#fff!important;
+}
+.odl-root .odl-link-delete:hover{
+  background:#ef4444!important;
+  border-color:#ef4444!important;
+  color:#fff!important;
+}
+.odl-root.odl-light .odl-link-edit{
+  background:#f1f5f9!important;
+  border-color:#dfe6ef!important;
+  color:#64748b!important;
+}
+.odl-root.odl-light .odl-link-delete{
+  background:#fff1f2!important;
+  border-color:#fecdd3!important;
+  color:#e11d48!important;
+}
+.odl-root:not(.odl-light) .odl-link-edit{
+  background:#26364e!important;
+  border-color:#46566d!important;
+  color:#dbe7f7!important;
+}
+.odl-root:not(.odl-light) .odl-link-delete{
+  background:#3a2730!important;
+  border-color:#633a47!important;
+  color:#fb7185!important;
+}
+.odl-root [data-quick-link] > a > div:first-child p:first-child{
+  font-size:15px!important;
+  font-weight:800!important;
+  line-height:1.25!important;
+}
+.odl-root [data-quick-link] > a > div:first-child p:last-child{
+  margin-top:5px!important;
+  font-size:12px!important;
+  line-height:1.45!important;
+}
+.odl-root [data-quick-link] > a > svg{
+  width:18px!important;
+  height:18px!important;
+  color:#94a3b8!important;
+}
+.odl-root .odl-link-action svg{width:15px;height:15px;stroke-width:2}
+.odl-root .odl-shop-menu{
+  border-radius:12px!important;
+  border:1px solid #3a4658!important;
+  padding:6px!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]{
+  max-width:430px!important;
+  border-left:1px solid var(--ad-line)!important;
+  box-shadow:-24px 0 60px rgba(2,8,23,.28)!important;
+}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]>div:last-child::-webkit-scrollbar{width:6px}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]>div:last-child::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:999px}
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"]{box-shadow:-24px 0 60px rgba(15,23,42,.12)!important}
+.odl-root .odl-empty,
+.odl-root [data-empty-state]{border:1px dashed var(--ad-line)!important}
+.odl-root.odl-light{--ad-blue:#5f76a7}
+.odl-root.odl-light>header{box-shadow:0 8px 24px rgba(15,23,42,.05)!important}
+.odl-root.odl-light aside nav button{color:#64748b!important}
+.odl-root.odl-light aside nav button:hover,
+.odl-root.odl-light aside nav button:focus-visible{background:#edf1f5!important;color:#334155!important;border-color:#e2e8f0!important}
+.odl-root.odl-light aside nav button[aria-current="page"]{
+  background:#edf1f5!important;
+  color:#334155!important;
+  border-color:#dde3e8!important;
+  box-shadow:inset 3px 0 0 #94a3b8!important;
+}
+.odl-root.odl-light section.overflow-hidden.rounded-2xl,
+.odl-root.odl-light .odl-item.odl-lift{
+  box-shadow:0 10px 28px rgba(15,23,42,.055)!important;
+}
+.odl-root.odl-light table tbody tr:hover td:first-child{border-left:2px solid #94a3b8!important}
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"] input,
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"] select,
+.odl-root.odl-light [role="dialog"][aria-labelledby="drawer-title"] textarea{
+  background:#f8fafc!important;
+  border-color:#dfe6ef!important;
+  color:#334155!important;
+}
+.odl-root.odl-light .odl-shop-menu,
+.odl-root.odl-light .odl-link-editor{box-shadow:0 18px 42px rgba(15,23,42,.12)!important}
+
+@media (max-width:767px){
+.odl-root>header{position:sticky!important}
+.odl-root>header h1{max-width:95px!important}
+.odl-root>header [role=group]{display:none!important}
+.odl-root>main{padding:14px 10px 28px!important}
+.odl-root section.overflow-hidden.rounded-2xl>div:first-child{align-items:flex-start!important}
+.odl-root table{min-width:760px}
+.odl-root .odl-item.odl-lift{min-height:108px}
+.odl-root [role="dialog"][aria-labelledby="drawer-title"]{max-width:min(92vw,430px)!important}
+.odl-sidebar-collapsed>aside.fixed,
+.odl-sidebar-expanded>aside.fixed{display:none!important}
+.odl-sidebar-collapsed.lg\\:pl-64,
+.odl-sidebar-expanded.lg\\:pl-64{padding-left:0!important}
+}
+
+/* True full-black theme: no navy or light surfaces */
+.odl-root.odl-dark{
+  --ad-bg:#050505;
+  --ad-sidebar:#080808;
+  --ad-header:#080808;
+  --ad-panel:#101010;
+  --ad-panel-soft:#151515;
+  --ad-line:#292929;
+  --ad-muted:#9a9a9a;
+  --ad-blue:#b3b3b3;
+  background:#050505!important;
+  color:#f5f5f5!important;
+  color-scheme:dark;
+}
+.odl-root.odl-dark>aside.fixed,
+.odl-root.odl-dark>aside.fixed>div,
+.odl-root.odl-dark aside nav,
+.odl-root.odl-dark>header{background:#080808!important;border-color:#292929!important}
+.odl-root.odl-dark>header{box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
+.odl-root.odl-dark>main{background:#050505!important}
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl,
+.odl-root.odl-dark .odl-item.odl-lift,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"]{
+  background:#101010!important;
+  border-color:#292929!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.28)!important;
+}
+.odl-root.odl-dark main>div>section.odl-item.relative{
+  background:linear-gradient(135deg,#171717 0%,#101010 70%,#171717 100%)!important;
+  border-color:#303030!important;
+  box-shadow:0 20px 44px rgba(0,0,0,.35)!important;
+}
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl>div:first-child,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"]>div:first-child{
+  background:#101010!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark .bg-slate-50,
+.odl-root.odl-dark .bg-slate-100,
+.odl-root.odl-dark .bg-white{background:#151515!important}
+.odl-root.odl-dark input,
+.odl-root.odl-dark select,
+.odl-root.odl-dark textarea{
+  background:#151515!important;
+  border-color:#333333!important;
+  color:#f5f5f5!important;
+}
+.odl-root.odl-dark table th{background:#0b0b0b!important;color:#a0a0a0!important;border-color:#292929!important}
+.odl-root.odl-dark table td{background:#101010!important;border-color:#292929!important}
+.odl-root.odl-dark table tbody tr:hover td{background:#171717!important}
+.odl-root.odl-dark aside nav button{color:#9a9a9a!important}
+.odl-root.odl-dark aside nav button:hover,
+.odl-root.odl-dark aside nav button:focus-visible,
+.odl-root.odl-dark aside nav button[aria-current="page"]{
+  background:#1b1b1b!important;
+  border-color:#303030!important;
+  color:#f5f5f5!important;
+  box-shadow:inset 3px 0 0 #aaaaaa!important;
+}
+.odl-root.odl-dark .odl-shop-menu,
+.odl-root.odl-dark .odl-link-editor,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"]{
+  background:#101010!important;
+  border-color:#303030!important;
+}
+.odl-root.odl-dark .odl-link-field{
+  background:#151515!important;
+  border-color:#333333!important;
+  color:#f5f5f5!important;
+}
+.odl-root.odl-dark .odl-link-action,
+.odl-root.odl-dark .odl-language-toggle,
+.odl-root.odl-dark .odl-shop-menu-button,
+.odl-root.odl-dark .odl-shop-view{
+  background:#151515!important;
+  border-color:#333333!important;
+  color:#cfcfcf!important;
+}
+.odl-root.odl-dark .odl-link-edit{background:#1a1a1a!important;border-color:#3a3a3a!important;color:#d4d4d4!important}
+.odl-root.odl-dark .odl-link-delete{background:#221315!important;border-color:#4a292d!important;color:#f87171!important}
+.odl-plan-badge{
+  display:inline-flex;
+  min-height:26px;
+  align-items:center;
+  justify-content:center;
+  border-radius:999px;
+  border:1px solid transparent;
+  padding:4px 9px;
+  font-size:11px;
+  font-weight:800;
+  text-transform:capitalize;
+  letter-spacing:.01em;
+}
+.odl-plan-paid{background:rgba(16,185,129,.14)!important;border-color:rgba(52,211,153,.28)!important;color:#5ee0ad!important}
+.odl-plan-trial{background:rgba(245,158,11,.14)!important;border-color:rgba(251,191,36,.28)!important;color:#fcd34d!important}
+.odl-root.odl-light .odl-plan-paid{background:#ecfdf5!important;border-color:#a7f3d0!important;color:#047857!important}
+.odl-root.odl-light .odl-plan-trial{background:#fffbeb!important;border-color:#fde68a!important;color:#b45309!important}
+
+/* Final black cleanup for every admin section */
+.odl-root.odl-dark,
+.odl-root.odl-dark>div,
+.odl-root.odl-dark main,
+.odl-root.odl-dark aside,
+.odl-root.odl-dark aside>div,
+.odl-root.odl-dark nav,
+.odl-root.odl-dark header,
+.odl-root.odl-dark section,
+.odl-root.odl-dark article{
+  background-color:#050505!important;
+  border-color:#292929!important;
+  color:#ededed!important;
+}
+.odl-root.odl-dark>header{background:#080808!important}
+.odl-root.odl-dark>aside.fixed,
+.odl-root.odl-dark>aside.fixed>div,
+.odl-root.odl-dark aside nav{background:#080808!important}
+.odl-root.odl-dark aside nav button{
+  background:transparent!important;
+  border:1px solid transparent!important;
+  color:#a3a3a3!important;
+}
+.odl-root.odl-dark aside nav button:hover,
+.odl-root.odl-dark aside nav button:focus-visible,
+.odl-root.odl-dark aside nav button[aria-current="page"]{
+  background:#1a1a1a!important;
+  border-color:#303030!important;
+  color:#f5f5f5!important;
+  box-shadow:inset 3px 0 0 #b3b3b3!important;
+}
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl,
+.odl-root.odl-dark .odl-item.odl-lift,
+.odl-root.odl-dark [data-quick-link],
+.odl-root.odl-dark [role="dialog"],
+.odl-root.odl-dark .odl-shop-menu,
+.odl-root.odl-dark .odl-link-editor{
+  background:#101010!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl>div:first-child,
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl ul.divide-y,
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl ul.divide-y>li,
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl ul.divide-y>li>button{
+  background:#101010!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark section.overflow-hidden.rounded-2xl ul.divide-y>li>button:hover,
+.odl-root.odl-dark table tbody tr:hover,
+.odl-root.odl-dark table tbody tr:hover td,
+.odl-root.odl-dark .odl-row:hover{
+  background:#181818!important;
+}
+.odl-root.odl-dark .bg-slate-50,
+.odl-root.odl-dark .bg-slate-100,
+.odl-root.odl-dark .bg-white,
+.odl-root.odl-dark .bg-emerald-50,
+.odl-root.odl-dark .bg-amber-50,
+.odl-root.odl-dark .bg-red-50,
+.odl-root.odl-dark .bg-blue-50,
+.odl-root.odl-dark .bg-violet-50{
+  background:#151515!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark .border-slate-100,
+.odl-root.odl-dark .border-slate-200,
+.odl-root.odl-dark .divide-slate-100>*+*{
+  border-color:#292929!important;
+}
+.odl-root.odl-dark .text-slate-900,
+.odl-root.odl-dark .text-slate-800,
+.odl-root.odl-dark .text-slate-700,
+.odl-root.odl-dark p,
+.odl-root.odl-dark h1,
+.odl-root.odl-dark h2,
+.odl-root.odl-dark h3,
+.odl-root.odl-dark td,
+.odl-root.odl-dark th{color:#ededed!important}
+.odl-root.odl-dark .text-slate-600,
+.odl-root.odl-dark .text-slate-500,
+.odl-root.odl-dark .text-slate-400{color:#9a9a9a!important}
+.odl-root.odl-dark button.bg-emerald-600,
+.odl-root.odl-dark button.bg-blue-600{background:#242424!important;border-color:#454545!important;color:#fff!important}
+.odl-root.odl-dark .text-slate-900,
+.odl-root.odl-dark .text-slate-800,
+.odl-root.odl-dark h1,
+.odl-root.odl-dark h2,
+.odl-root.odl-dark h3,
+.odl-root.odl-dark p{color:#ededed!important}
+.odl-root.odl-dark .text-slate-700,
+.odl-root.odl-dark .text-slate-600,
+.odl-root.odl-dark .text-slate-500,
+.odl-root.odl-dark .text-slate-400{color:#9a9a9a!important}
+.odl-root.odl-dark aside nav button svg{
+  display:block!important;
+  width:21px!important;
+  height:21px!important;
+  min-width:21px!important;
+  opacity:1!important;
+  visibility:visible!important;
+  color:currentColor!important;
+  stroke-width:2!important;
+}
+.odl-sidebar-collapsed>aside.fixed nav button{
+  width:52px!important;
+  height:52px!important;
+  justify-content:center!important;
+  align-items:center!important;
+  padding:0!important;
+}
+.odl-root.odl-dark .odl-account{
+  background:#080808!important;
+  border-color:#292929!important;
+  border-width:1px 0 0 0!important;
+  padding:10px!important;
+}
+.odl-root.odl-dark .odl-account-button{color:#ededed!important;background:transparent!important}
+.odl-root.odl-dark .odl-account-button:hover{background:#171717!important}
+.odl-root.odl-dark .odl-account-avatar{background:#202020!important;border:1px solid #353535!important;color:#f5f5f5!important}
+.odl-root.odl-dark .odl-account-menu{bottom:calc(100% + 6px)!important;left:10px!important;right:10px!important;margin:0!important;background:#101010!important;border:1px solid #303030!important}
+.odl-root.odl-dark .odl-account-item{
+  display:flex;width:100%;height:38px;align-items:center;gap:9px;
+  border:0;border-radius:8px;background:transparent;padding:0 10px;
+  color:#d4d4d4!important;font-size:12px;text-align:left;
+}
+.odl-root.odl-dark .odl-account-item:hover{background:#1a1a1a!important}
+.odl-root.odl-dark .odl-account-signout{color:#f87171!important}
+.odl-sidebar-collapsed>aside.fixed .odl-account-label{display:none!important}
+.odl-sidebar-collapsed>aside.fixed .odl-account{padding:8px!important}
+.odl-sidebar-collapsed>aside.fixed .odl-account-button{justify-content:center!important;padding:4px!important}
+.odl-sidebar-collapsed>aside.fixed .odl-account-menu{left:58px!important;right:auto!important;width:180px!important;bottom:8px!important}
+.odl-root.odl-dark [data-quick-link]{border:1px solid #292929!important}
+.odl-root.odl-dark .odl-shop-panel .odl-row,
+.odl-root.odl-dark .odl-shop-panel .odl-row button{background:#050505!important;background-color:#050505!important;border-color:#292929!important}
+
+.odl-root.odl-dark .odl-shop-panel article.odl-row{background:#101010!important;border:1px solid #292929!important;color:#ededed!important}
+.odl-root.odl-dark .odl-drawer-stat{min-height:84px;padding:14px;border:1px solid #292929;border-radius:14px;background:#101010}
+.odl-root.odl-dark .odl-drawer-stat p{margin:0 0 10px;color:#9a9a9a!important;font-size:12px}
+.odl-root.odl-dark .odl-drawer-stat strong{color:#f5f5f5!important;font-size:15px;line-height:1.4}
+.odl-root.odl-dark .odl-drawer-joined{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border:1px solid #292929;border-radius:12px;background:#101010}
+.odl-root.odl-dark .odl-drawer-joined span{color:#9a9a9a!important;font-size:12px}
+.odl-root.odl-dark .odl-drawer-joined strong{color:#f5f5f5!important;font-size:13px}
+.odl-root.odl-dark .odl-drawer-close{background:#151515!important;border:1px solid #303030!important;color:#aab3c2!important}
+.odl-root.odl-dark .odl-drawer-close:hover{background:#202020!important;color:#fff!important}
+.odl-root.odl-dark .odl-drawer-section{padding:16px;border:1px solid #292929;border-radius:14px;background:#101010}
+.odl-root.odl-dark .odl-drawer-section h3{margin-top:0;color:#f5f5f5!important}
+.odl-root.odl-dark .odl-shop-panel article.odl-row button{background:transparent!important;color:#f5f5f5!important}
+.odl-root.odl-dark .odl-shop-panel article.odl-row .bg-slate-50{background:#151515!important}
+.odl-root.odl-dark table tbody td:nth-child(1) p:first-child,
+.odl-root.odl-dark table tbody td:nth-child(1) h3,
+.odl-root.odl-dark section [class*="shop"] p:first-child{font-size:15px!important;font-weight:800!important;color:#f5f5f5!important}
+.odl-root.odl-dark table tbody td:nth-child(1) p:last-child,
+.odl-root.odl-dark table tbody td:nth-child(1) h3+p{font-size:12px!important;color:#a3a3a3!important}
+.odl-root.odl-dark .odl-shop-menu{
+  min-width:190px;
+  background:#101010!important;
+  border:1px solid #343434!important;
+  border-radius:12px!important;
+  box-shadow:0 18px 40px rgba(0,0,0,.55)!important;
+  overflow:visible!important;
+}
+.odl-root.odl-dark .odl-shop-menu button{
+  height:40px!important;
+  background:transparent!important;
+  color:#d4d4d4!important;
+  border-radius:8px!important;
+}
+.odl-root.odl-dark .odl-shop-menu button:hover{background:#1a1a1a!important;color:#fff!important}
+.odl-root.odl-dark .odl-shop-menu-danger{color:#f87171!important}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"]{
+  background:#101010!important;
+  border-left:1px solid #292929!important;
+  color:#ededed!important;
+}
+.odl-root.odl-dark [role="dialog"] .bg-slate-50,
+.odl-root.odl-dark [role="dialog"] .bg-slate-100{background:#151515!important;border-color:#292929!important}
+.odl-root.odl-dark .odl-shop-panel{
+  overflow:visible!important;
+}
+.odl-root.odl-dark .odl-shop-panel .hidden.overflow-x-auto{
+  overflow-x:visible!important;
+  overflow-y:visible!important;
+}
+.odl-root.odl-dark .odl-shop-menu{
+  z-index:100!important;
+  overflow:visible!important;
+  transform:translateY(2px);
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-header,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-avatar{
+  background:#101010!important;
+  color:#ededed!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-header{
+  background:#080808!important;
+  border-bottom:1px solid #292929!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-avatar{
+  background:#151515!important;
+  border:1px solid #292929!important;
+  color:#ededed!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-header + div,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-header ~ div{
+  background:#101010!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] h2,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] p{
+  color:#ededed!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"]{
+  background:#101010!important;
+  border-color:#292929!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] *,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] *::before,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] *::after{
+  border-color:#292929!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .bg-white,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .bg-slate-50,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .bg-slate-100,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-header,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] .odl-drawer-avatar{
+  background:#101010!important;
+  color:#ededed!important;
+}
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] h2,
+.odl-root.odl-dark [role="dialog"][aria-labelledby="drawer-title"] p{
+  color:#ededed!important;
+}
+.odl-root.odl-dark .odl-pop{
+  background:#080808!important;
+  border-right:1px solid #292929!important;
+  color:#ededed!important;
+  box-shadow:18px 0 50px rgba(0,0,0,.55)!important;
+}
+.odl-root.odl-dark .odl-pop>div,
+.odl-root.odl-dark .odl-pop nav{background:#080808!important}
+.odl-root.odl-dark .odl-pop button[aria-label],
+.odl-root.odl-dark .odl-pop button[aria-current]{
+  color:#ededed!important;
+}
+.odl-root.odl-dark .odl-pop button[aria-label="Close menu"],
+.odl-root.odl-dark .odl-pop button[aria-label="Funga menyu"]{
+  color:#050505!important;
+  background:#101010!important;
+  border:1px solid #292929!important;
+}
+.odl-root table tbody td:nth-child(1) p:first-child{
+  font-size:15px!important;
+  font-weight:800!important;
+  line-height:1.25!important;
+  color:#f5f5f5!important;
+}
+.odl-root table tbody td:nth-child(1) p:last-child{
+  font-size:12px!important;
+  color:#a3a3a3!important;
+}
+.odl-root .odl-overview-tools{display:none!important}
+.odl-root .odl-avatar,
+.odl-root .odl-drawer-avatar{
+  display:none!important;
+}
+.odl-root .odl-account-avatar{display:none!important}
+.odl-root .odl-account-button{gap:8px!important}
 `
 
 /* ------------------------------------------------------------------ */
@@ -139,19 +1371,19 @@ function getExpiryInfo(value, now, t) {
 
 function getStatus(shop, expiry, t) {
   let type = 'active'
-  let className = 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+  let className = 'odl-status-active'
   let dot = 'bg-emerald-500'
   if (!shop.is_active) {
     type = 'disabled'
-    className = 'bg-slate-100 text-slate-600 ring-slate-200'
-    dot = 'bg-slate-400'
+    className = 'odl-status-disabled'
+    dot = 'bg-red-500'
   } else if (expiry.expired) {
     type = 'expired'
-    className = 'bg-red-50 text-red-700 ring-red-200'
+    className = 'odl-status-expired'
     dot = 'bg-red-500'
   } else if (expiry.days !== null && expiry.days <= 7) {
     type = 'expiring'
-    className = 'bg-amber-50 text-amber-700 ring-amber-200'
+    className = 'odl-status-expiring'
     dot = 'bg-amber-500'
   }
   return { type, label: t(`st_${type}`), className, dot }
@@ -166,12 +1398,6 @@ function getHealth(lastDays) {
 }
 
 const shopName = (shop) => shop.name || `/${shop.slug}`
-
-function avatarFor(id) {
-  let sum = 0
-  for (const ch of String(id)) sum += ch.charCodeAt(0)
-  return AVATARS[sum % AVATARS.length]
-}
 
 // Namba za Tanzania -> format ya wa.me (255XXXXXXXXX). Inarudisha null kama si sahihi.
 function toWaNumber(phone) {
@@ -265,9 +1491,18 @@ function Spinner() {
 
 function StatusBadge({ status }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${status.className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${status.dot} ${status.type === 'active' ? 'odl-glow' : ''}`} />
       {status.label}
+    </span>
+  )
+}
+
+function PlanBadge({ plan }) {
+  const paid = String(plan || '').toLowerCase() === 'paid'
+  return (
+    <span className={`odl-plan-badge ${paid ? 'odl-plan-paid' : 'odl-plan-trial'}`}>
+      {paid ? 'Paid' : 'Trial'}
     </span>
   )
 }
@@ -329,7 +1564,7 @@ function SummaryCard({ title, value, description, icon: Icon, gradient, delay })
 }
 
 // Grafu ya nguzo bila library: bonyeza au pitisha kipanya uone thamani ya siku/wiki.
-function MiniBars({ data, labelFor, unit, activeClass, loadingText }) {
+function MiniBars({ data, labelFor, unit, loadingText }) {
   const [hover, setHover] = useState(null)
 
   if (!data || data.length === 0) {
@@ -339,6 +1574,21 @@ function MiniBars({ data, labelFor, unit, activeClass, loadingText }) {
   const max = Math.max(1, ...data.map((d) => d.value))
   const shown = hover ?? data.length - 1
   const total = data.reduce((s, d) => s + d.value, 0)
+  const width = 600
+  const height = 220
+  const padding = { left: 18, right: 18, top: 22, bottom: 32 }
+  const chartWidth = width - padding.left - padding.right
+  const chartHeight = height - padding.top - padding.bottom
+  const points = data.map((d, i) => {
+    const x = padding.left + (data.length === 1 ? chartWidth / 2 : (i / (data.length - 1)) * chartWidth)
+    const y = padding.top + chartHeight - (d.value / max) * chartHeight
+    return { x, y, ...d }
+  })
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+  const areaPath = `${linePath} L ${points.at(-1).x} ${padding.top + chartHeight} L ${points[0].x} ${padding.top + chartHeight} Z`
+  const active = points[shown]
+  const gradientId = `odl-chart-${unit.replace(/[^a-z0-9]/gi, '')}`
+  const isOrders = unit.toLowerCase().includes('oda') || unit.toLowerCase().includes('order')
 
   return (
     <div className="p-5">
@@ -349,23 +1599,90 @@ function MiniBars({ data, labelFor, unit, activeClass, loadingText }) {
         </div>
         <p className="text-xs font-semibold text-slate-400">Σ {total}</p>
       </div>
-      <div className="flex h-32 items-end gap-1" onMouseLeave={() => setHover(null)}>
-        {data.map((d, i) => (
-          <button
-            key={d.date}
-            type="button"
-            aria-label={`${labelFor(d)}: ${d.value} ${unit}`}
-            onMouseEnter={() => setHover(i)}
-            onFocus={() => setHover(i)}
-            onClick={() => setHover(i)}
-            className="flex h-full min-w-0 flex-1 items-end rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          >
-            <span
-              className={`odl-bar block w-full rounded-t-md ${i === shown ? activeClass : 'bg-slate-200'}`}
-              style={{ height: `${Math.max(4, (d.value / max) * 100)}%` }}
+      <div className="relative h-44" onMouseLeave={() => setHover(null)}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-full w-full overflow-visible"
+          role="img"
+          aria-label={`${unit} chart`}
+        >
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isOrders ? '#638df8' : '#a78bfa'} stopOpacity=".36" />
+              <stop offset="100%" stopColor={isOrders ? '#638df8' : '#a78bfa'} stopOpacity=".03" />
+            </linearGradient>
+          </defs>
+          {[0, 1, 2, 3].map((tick) => {
+            const y = padding.top + (tick / 3) * chartHeight
+            return (
+              <line
+                key={tick}
+                x1={padding.left}
+                y1={y}
+                x2={width - padding.right}
+                y2={y}
+                stroke="#26364e"
+                strokeDasharray="4 6"
+                strokeWidth="1"
+              />
+            )
+          })}
+          <path d={areaPath} fill={`url(#${gradientId})`} />
+          <path
+            d={linePath}
+            fill="none"
+            stroke={isOrders ? '#638df8' : '#a78bfa'}
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {points.map((point, i) => (
+            <circle
+              key={point.date}
+              cx={point.x}
+              cy={point.y}
+              r={i === shown ? 6 : 3}
+              fill={i === shown ? (isOrders ? '#638df8' : '#a78bfa') : '#cbd5e1'}
+              stroke="#111d30"
+              strokeWidth="3"
+              tabIndex="0"
+              aria-label={`${labelFor(point)}: ${point.value} ${unit}`}
+              onMouseEnter={() => setHover(i)}
+              onFocus={() => setHover(i)}
+              onClick={() => setHover(i)}
             />
-          </button>
-        ))}
+          ))}
+          {points.map((point, i) => (
+            i % Math.ceil(points.length / 6) === 0 || i === points.length - 1
+              ? (
+                <text
+                  key={`label-${point.date}`}
+                  x={point.x}
+                  y={height - 8}
+                  fill="#7f8fa6"
+                  fontSize="10"
+                  textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}
+                >
+                  {labelFor(point)}
+                </text>
+              )
+              : null
+          ))}
+        </svg>
+        {active && (
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-lg border px-2.5 py-1.5 text-xs font-bold shadow-lg"
+            style={{
+              left: `${(active.x / width) * 100}%`,
+              top: `${(active.y / height) * 100}%`,
+              borderColor: '#26364e',
+              background: '#17243a',
+              color: '#edf4ff',
+            }}
+          >
+            {active.value} {unit}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -397,18 +1714,18 @@ const btnVariants = {
   primary: 'border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700',
 }
 
-function ActionButton({ children, onClick, disabled, loading, variant = 'secondary' }) {
+function ActionButton({ children, onClick, disabled, loading, variant = 'secondary', submit = false }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled || loading} className={`${btnBase} ${btnVariants[variant]}`}>
+    <button type={submit ? 'submit' : 'button'} onClick={onClick} disabled={disabled || loading} className={`${btnBase} ${btnVariants[variant]}`}>
       {loading && <Spinner />}
       {children}
     </button>
   )
 }
 
-function Panel({ title, subtitle, action, children }) {
+function Panel({ title, subtitle, action, children, className = '' }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
       {(title || action) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
@@ -440,7 +1757,26 @@ function EmptyState({ emoji, title, text, onClear, clearLabel }) {
   )
 }
 
-function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
+function Sidebar({ view, onSelect, notifCount, onClose, onLogo, onToggleCollapse, collapsed, t, adminEmail, onSignOut }) {
+  const [accountOpen, setAccountOpen] = useState(false)
+  const accountRef = useRef(null)
+
+  useEffect(() => {
+    if (!accountOpen) return
+    function closeAccount(event) {
+      if (accountRef.current && !accountRef.current.contains(event.target)) setAccountOpen(false)
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setAccountOpen(false)
+    }
+    document.addEventListener('pointerdown', closeAccount)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeAccount)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [accountOpen])
+
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
@@ -451,12 +1787,17 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
           className="odl-tap flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           style={{ background: 'linear-gradient(135deg,#10b981,#0d9488)' }}
         >
-          <ShieldCheck size={19} />
+          <Image src="/odalink-mark.svg" alt="" width={36} height={36} style={{ width: '36px', height: '36px', objectFit: 'contain' }} />
         </button>
-        <div>
+        <div className="odl-sidebar-label">
           <p className="text-sm font-bold leading-none text-slate-900">OdaLink</p>
           <p className="mt-1 text-[11px] text-slate-400">Admin</p>
         </div>
+        {onToggleCollapse && (
+          <button type="button" onClick={onToggleCollapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="odl-sidebar-toggle ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800">
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        )}
         {onClose && (
           <button type="button" onClick={onClose} aria-label={t('menu_close')} className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <X size={18} />
@@ -472,6 +1813,7 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
             <button
               key={item.id}
               type="button"
+              title={t(`nav_${item.id}`)}
               onClick={() => onSelect(item.id)}
               aria-current={active ? 'page' : undefined}
               className={`odl-tap flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
@@ -479,16 +1821,36 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
               }`}
             >
               <Icon size={18} />
-              {t(`nav_${item.id}`)}
+              <span className="odl-nav-label truncate">{t(`nav_${item.id}`)}</span>
               {item.id === 'notifications' && notifCount > 0 && (
-                <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">{notifCount}</span>
+                <span className="odl-nav-badge ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">{notifCount}</span>
               )}
             </button>
           )
         })}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-100 p-4 text-[11px] text-slate-400">odalink.store</div>
+      <div ref={accountRef} className="odl-account relative shrink-0 border-t border-slate-100 p-3">
+        {accountOpen && (
+          <div className="odl-account-menu absolute bottom-[calc(100%-8px)] left-3 right-3 z-50 mb-2 overflow-hidden rounded-xl border p-1.5 shadow-2xl">
+            <button type="button" onClick={() => { setAccountOpen(false); onSelect('settings') }} className="odl-account-item">
+              <Settings size={15} />
+              {t('nav_settings')}
+            </button>
+            <button type="button" onClick={onSignOut} className="odl-account-item odl-account-signout">
+              <LogOut size={15} />
+              {t('t_out')}
+            </button>
+          </div>
+        )}
+        <button type="button" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)} className="odl-account-button flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left">
+          <span className="odl-account-label min-w-0 flex-1">
+            <span className="block truncate text-xs font-bold">{adminEmail || 'Admin'}</span>
+            <span className="mt-0.5 block text-[10px] text-slate-400">Account</span>
+          </span>
+          <MoreHorizontal size={16} className="odl-account-label" />
+        </button>
+      </div>
     </div>
   )
 }
@@ -496,28 +1858,52 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, t }) {
 function ShopActions({ shop, busy, onToggle, onAction, onPay, onOpen, t }) {
   const locked = !!busy
   const is = (key) => busy?.id === shop.id && busy.key === key
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeMenu(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false)
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeMenu)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeMenu)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpen])
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {onOpen && (
-        <ActionButton disabled={locked} onClick={() => onOpen(shop)}>
-          <Eye size={14} />
-          {t('a_view')}
-        </ActionButton>
+    <div ref={menuRef} className="relative flex flex-wrap items-center gap-1.5">
+      <button type="button" aria-label="Shop actions" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="odl-shop-menu-button flex h-10 w-10 items-center justify-center rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800">
+        <MoreHorizontal size={18} />
+      </button>
+      {menuOpen && (
+        <div className="odl-shop-menu absolute right-0 bottom-full z-[100] mb-2 w-44 overflow-hidden rounded-xl border border-slate-600 p-1.5 shadow-2xl">
+          {onOpen && (
+            <button type="button" onClick={() => { setMenuOpen(false); onOpen(shop) }} className="odl-shop-menu-item">
+              <Eye size={15} />
+              {t('a_view')}
+            </button>
+          )}
+          <button type="button" disabled={locked} onClick={() => { setMenuOpen(false); onToggle(shop) }} className={shop.is_active ? 'odl-shop-menu-danger' : 'odl-shop-menu-primary'}>
+            <Power size={15} />
+            {shop.is_active ? t('a_disable') : t('a_enable')}
+          </button>
+          <button type="button" disabled={locked} onClick={() => { setMenuOpen(false); onAction(shop.id, { action: 'extend_30' }) }} className="odl-shop-menu-item">
+            {is('extend_30') ? <Spinner /> : <Plus size={15} />}
+            {t('a_plus')}
+          </button>
+          <button type="button" disabled={locked} onClick={() => { setMenuOpen(false); onPay(shop) }} className="odl-shop-menu-primary">
+            {is('set_plan') ? <Spinner /> : <CreditCard size={15} />}
+            {t('a_paid')}
+          </button>
+        </div>
       )}
-      <ActionButton variant={shop.is_active ? 'danger' : 'primary'} disabled={locked} loading={is('set_active')} onClick={() => onToggle(shop)}>
-        <Power size={14} />
-        {shop.is_active ? t('a_disable') : t('a_enable')}
-      </ActionButton>
-      <ActionButton disabled={locked} loading={is('extend_30')} onClick={() => onAction(shop.id, { action: 'extend_30' })}>
-        <Plus size={14} />
-        {t('a_plus')}
-      </ActionButton>
-      {/* Haizimwi kwa duka la "paid": malipo ya kila mwezi pia yanarekodiwa */}
-      <ActionButton variant="primary" disabled={locked} loading={is('set_plan')} onClick={() => onPay(shop)}>
-        <CreditCard size={14} />
-        {t('a_paid')}
-      </ActionButton>
     </div>
   )
 }
@@ -536,7 +1922,6 @@ export default function AdminPage() {
   const router = useRouter()
 
   const [lang, setLang] = useState('sw')
-  const [theme, setTheme] = useState('light')
   const [view, setView] = useState('overview')
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -550,6 +1935,7 @@ export default function AdminPage() {
 
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('all')
+  const [shopPage, setShopPage] = useState(1)
   const [confirmShop, setConfirmShop] = useState(null)
   const [toast, setToast] = useState(null)
   const [confetti, setConfetti] = useState([])
@@ -558,6 +1944,8 @@ export default function AdminPage() {
   const [templates, setTemplates] = useState(DEFAULT_TEMPLATES.sw)
   const [reminderScope, setReminderScope] = useState('due')
   const [audience, setAudience] = useState('all')
+  const [activitySearch, setActivitySearch] = useState('')
+  const [activityFilter, setActivityFilter] = useState('all')
 
   // Drawer ya duka
   const [drawerId, setDrawerId] = useState(null)
@@ -565,6 +1953,33 @@ export default function AdminPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailTick, setDetailTick] = useState(0)
   const [noteText, setNoteText] = useState('')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return true
+    try {
+      return window.localStorage.getItem('odalink_admin_sidebar') !== 'expanded'
+    } catch {
+      return true
+    }
+  })
+  const [readAlerts, setReadAlerts] = useState(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(READ_ALERTS_KEY) || '[]')
+      return Array.isArray(saved) ? saved : []
+    } catch {
+      return []
+    }
+  })
+  const [quickLinks, setQuickLinks] = useState(() => {
+    if (typeof window === 'undefined') return LINKS
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(QUICK_LINKS_KEY) || 'null')
+      return Array.isArray(saved) ? saved : LINKS
+    } catch {
+      return LINKS
+    }
+  })
+  const [linkEditor, setLinkEditor] = useState(null)
 
   // Malipo
   const [payShop, setPayShop] = useState(null)
@@ -581,7 +1996,7 @@ export default function AdminPage() {
   const logoClicks = useRef({ n: 0, timer: null })
 
   const t = useMemo(() => makeT(lang), [lang])
-  const rootClass = `odl-root min-h-screen bg-slate-50 text-slate-900 ${theme === 'dark' ? 'odl-dark' : ''}`
+  const rootClass = `odl-root odl-dark min-h-screen bg-slate-50 text-slate-900 ${sidebarCollapsed ? 'odl-sidebar-collapsed' : 'odl-sidebar-expanded'}`
 
   const notify = useCallback((type, message) => setToast({ type, message }), [])
 
@@ -640,52 +2055,63 @@ export default function AdminPage() {
   }, [getToken])
 
   useEffect(() => {
-    load()
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [load])
 
   useEffect(() => {
-    loadExtra()
+    const timer = window.setTimeout(() => {
+      void loadExtra()
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [loadExtra])
 
   // Mipangilio iliyohifadhiwa kwenye browser
   useEffect(() => {
-    try {
-      const savedLang = localStorage.getItem(LANG_KEY)
-      if (savedLang === 'sw' || savedLang === 'en') setLang(savedLang)
+    const timer = window.setTimeout(() => {
+      try {
+        const savedLang = localStorage.getItem(LANG_KEY)
+        if (savedLang === 'sw' || savedLang === 'en') setLang(savedLang)
 
-      const savedTheme = localStorage.getItem(THEME_KEY)
-      if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
-      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark')
+        try { localStorage.setItem(THEME_KEY, 'dark') } catch {}
 
-      const savedGoal = Number(localStorage.getItem(GOAL_KEY))
-      if (savedGoal > 0) setGoal(savedGoal)
+        const savedGoal = Number(localStorage.getItem(GOAL_KEY))
+        if (savedGoal > 0) setGoal(savedGoal)
 
-      setBackupAt(localStorage.getItem(BACKUP_KEY))
-    } catch {
-      // hifadhi ya browser imezuiwa
-    }
+        setBackupAt(localStorage.getItem(BACKUP_KEY))
+      } catch {
+        // hifadhi ya browser imezuiwa
+      }
 
-    supabase.auth.getSession().then(({ data }) => {
-      setAdminEmail(data.session?.user?.email || '')
-    })
+      supabase.auth.getSession().then(({ data }) => {
+        setAdminEmail(data.session?.user?.email || '')
+      })
+    }, 0)
+
+    return () => window.clearTimeout(timer)
   }, [])
 
   // Templates ni za kila lugha
   useEffect(() => {
     document.documentElement.lang = lang
-    try {
-      const saved = JSON.parse(localStorage.getItem(`${TEMPLATE_KEY}_${lang}`) || 'null')
-      setTemplates({ ...DEFAULT_TEMPLATES[lang], ...(saved && typeof saved === 'object' ? saved : {}) })
-    } catch {
-      setTemplates(DEFAULT_TEMPLATES[lang])
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(`${TEMPLATE_KEY}_${lang}`) || 'null')
+        setTemplates({ ...DEFAULT_TEMPLATES[lang], ...(saved && typeof saved === 'object' ? saved : {}) })
+      } catch {
+        setTemplates(DEFAULT_TEMPLATES[lang])
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [lang])
 
   // Maelezo ya duka linapofunguliwa kwenye drawer
   useEffect(() => {
     if (!drawerId) {
-      setDetail(null)
-      return
+      const timer = window.setTimeout(() => setDetail(null), 0)
+      return () => window.clearTimeout(timer)
     }
     let cancelled = false
 
@@ -746,16 +2172,6 @@ export default function AdminPage() {
     }
   }
 
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    try {
-      localStorage.setItem(THEME_KEY, next)
-    } catch {
-      // hakuna cha kufanya
-    }
-  }
-
   function fireConfetti(big) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
@@ -776,6 +2192,13 @@ export default function AdminPage() {
   }
 
   function onLogo() {
+    if (sidebarCollapsed) {
+      setSidebarCollapsed(false)
+      try {
+        window.localStorage.setItem('odalink_admin_sidebar', 'expanded')
+      } catch {}
+      return
+    }
     const c = logoClicks.current
     c.n += 1
     clearTimeout(c.timer)
@@ -950,24 +2373,75 @@ export default function AdminPage() {
     setDrawerId(shop.id)
   }
 
-  const list = useMemo(
-    () =>
-      shops.map((shop) => {
-        const expiry = getExpiryInfo(shop.expires_at, now, t)
-        const lastOrderAt = extra.lastOrder?.[shop.id] || null
-        const lastDays = lastOrderAt ? Math.max(0, Math.floor((now - new Date(lastOrderAt).getTime()) / DAY)) : null
-        return {
-          ...shop,
-          expiry,
-          status: getStatus(shop, expiry, t),
-          dateText: fmtDate(shop.expires_at, lang),
-          lastOrderAt,
-          lastDays,
-          health: getHealth(lastDays),
-        }
-      }),
-    [shops, now, t, lang, extra.lastOrder]
-  )
+  function openNotification(notification) {
+    setReadAlerts((previous) => {
+      if (previous.includes(notification.id)) return previous
+      const next = [...previous, notification.id]
+      try {
+        window.localStorage.setItem(READ_ALERTS_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    })
+    setDrawerId(notification.shop.id)
+  }
+
+  function markAllNotificationsRead() {
+    const allIds = buildNotifications(list, now, t, lang).map((notification) => notification.id)
+    setReadAlerts((previous) => {
+      const next = Array.from(new Set([...previous, ...allIds]))
+      try {
+        window.localStorage.setItem(READ_ALERTS_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
+
+  function saveQuickLink(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name') || '').trim()
+    const url = String(form.get('url') || '').trim()
+    const description = String(form.get('description') || '').trim()
+    if (!name || !url) return
+
+    setQuickLinks((previous) => {
+      const next = linkEditor
+        ? previous.map((link) => link.url === linkEditor.originalUrl
+          ? { ...link, name, url, desc: description }
+          : link)
+        : [...previous, { id: `custom-${Date.now()}`, name, url, desc: description }]
+      try {
+        window.localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    })
+    setLinkEditor(null)
+  }
+
+  function deleteQuickLink(id) {
+    setQuickLinks((previous) => {
+      const next = previous.filter((link) => (link.id || link.url) !== id)
+      try {
+        window.localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
+
+  const list = shops.map((shop) => {
+    const expiry = getExpiryInfo(shop.expires_at, now, t)
+    const lastOrderAt = extra.lastOrder?.[shop.id] || null
+    const lastDays = lastOrderAt ? Math.max(0, Math.floor((now - new Date(lastOrderAt).getTime()) / DAY)) : null
+    return {
+      ...shop,
+      expiry,
+      status: getStatus(shop, expiry, t),
+      dateText: fmtDate(shop.expires_at, lang),
+      lastOrderAt,
+      lastDays,
+      health: getHealth(lastDays),
+    }
+  })
 
   const shopById = useMemo(() => Object.fromEntries(list.map((s) => [s.id, s])), [list])
   const drawerShop = drawerId ? shopById[drawerId] : null
@@ -1005,7 +2479,10 @@ export default function AdminPage() {
   const backupDays = backupAt ? Math.max(0, Math.floor((now - new Date(backupAt).getTime()) / DAY)) : null
   const backupStale = backupDays === null || backupDays > 7
 
-  const notifications = useMemo(() => buildNotifications(list, now, t, lang), [list, now, t, lang])
+  const notifications = useMemo(
+    () => buildNotifications(list, now, t, lang).filter((notification) => !readAlerts.includes(notification.id)),
+    [list, now, t, lang, readAlerts]
+  )
   const urgentCount = notifications.filter((n) => n.due).length
 
   const filteredShops = useMemo(() => {
@@ -1020,6 +2497,11 @@ export default function AdminPage() {
     })
   }, [list, search, activeFilter])
 
+  const shopPageSize = 10
+  const shopPageCount = Math.max(1, Math.ceil(filteredShops.length / shopPageSize))
+  const currentShopPage = Math.min(shopPage, shopPageCount)
+  const visibleShops = filteredShops.slice((currentShopPage - 1) * shopPageSize, currentShopPage * shopPageSize)
+
   const filters = [
     { id: 'all', count: stats.total },
     { id: 'active', count: stats.active },
@@ -1029,9 +2511,21 @@ export default function AdminPage() {
   ]
 
   const topShops = useMemo(
-    () => [...list].filter((s) => s.orders_count > 0).sort((a, b) => b.orders_count - a.orders_count).slice(0, 5),
+    () => [...list].sort((a, b) => (b.orders_count || 0) - (a.orders_count || 0)).slice(0, 5),
     [list]
   )
+  const filteredAudit = useMemo(() => {
+    const query = activitySearch.trim().toLowerCase()
+    return extra.audit.filter((entry) => {
+      const matchesSearch =
+        !query ||
+        [entry.shop_name, entry.admin_email, entry.action].some((value) =>
+          String(value || '').toLowerCase().includes(query)
+        )
+      const matchesFilter = activityFilter === 'all' || entry.action === activityFilter
+      return matchesSearch && matchesFilter
+    })
+  }, [extra.audit, activitySearch, activityFilter])
 
   const reminderShops = useMemo(
     () => list.filter((s) => reminderScope === 'all' || s.status.type === 'expired' || s.status.type === 'expiring'),
@@ -1078,10 +2572,15 @@ export default function AdminPage() {
     if (entry.action === 'set_active') return t(d.value ? 'act_enable' : 'act_disable')
     if (entry.action === 'extend_30') return t('act_extend')
     if (entry.action === 'set_plan') return t('act_payment', { amount: fmtMoney(d.amount) })
+    if (entry.action === 'add_note') return t('act_note')
+    if (entry.action === 'review_order_payment') {
+      const key = d.decision === 'approve' ? 'act_review_approve' : 'act_review_reject'
+      return t(key, { order: String(d.order_id || '').slice(0, 8) })
+    }
     return entry.action
   }
 
-  const auditIcon = (action) => (action === 'set_plan' ? CreditCard : action === 'extend_30' ? Plus : Power)
+  const auditIcon = (action) => (action === 'set_plan' ? CreditCard : action === 'extend_30' ? Plus : action === 'add_note' ? StickyNote : action === 'review_order_payment' ? CheckCircle2 : Power)
 
   const hour = new Date(now).getHours()
   const greeting = t(hour < 12 ? 'g_morning' : hour < 17 ? 'g_afternoon' : hour < 21 ? 'g_evening' : 'g_night')
@@ -1110,8 +2609,24 @@ export default function AdminPage() {
       <style>{CSS}</style>
 
       {/* Sidebar ya desktop */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 lg:block">
-        <Sidebar view={view} onSelect={selectView} notifCount={urgentCount} onLogo={onLogo} t={t} />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 lg:block">
+        <Sidebar
+          view={view}
+          onSelect={selectView}
+          notifCount={urgentCount}
+          onLogo={onLogo}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((collapsed) => {
+            const next = !collapsed
+            try {
+              window.localStorage.setItem('odalink_admin_sidebar', next ? 'collapsed' : 'expanded')
+            } catch {}
+            return next
+          })}
+          t={t}
+          adminEmail={adminEmail}
+          onSignOut={signOut}
+        />
       </aside>
 
       {/* Drawer ya simu (menyu) */}
@@ -1119,7 +2634,7 @@ export default function AdminPage() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/40" onClick={() => setMenuOpen(false)} />
           <aside className="odl-pop absolute inset-y-0 left-0 w-72 max-w-[85%] shadow-2xl">
-            <Sidebar view={view} onSelect={selectView} notifCount={urgentCount} onClose={() => setMenuOpen(false)} onLogo={onLogo} t={t} />
+            <Sidebar view={view} onSelect={selectView} notifCount={urgentCount} onClose={() => setMenuOpen(false)} onLogo={onLogo} t={t} adminEmail={adminEmail} onSignOut={signOut} />
           </aside>
         </div>
       )}
@@ -1132,39 +2647,27 @@ export default function AdminPage() {
         <h1 className="truncate text-lg font-bold">{t(`nav_${view}`)}</h1>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <div role="group" aria-label={t('lang_label')} className="flex rounded-xl border border-slate-200 p-0.5 text-xs font-bold">
-            {['sw', 'en'].map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={lang === code}
-                onClick={() => changeLang(code)}
-                className={`odl-tap min-h-9 rounded-lg px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                  lang === code ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {code.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            aria-label={t('lang_label')}
+            title={lang === 'en' ? 'Switch to Kiswahili' : 'Badilisha kwenda English'}
+            onClick={() => changeLang(lang === 'en' ? 'sw' : 'en')}
+            className="odl-language-toggle odl-tap min-h-9 min-w-11 rounded-lg border px-3 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            {lang === 'en' ? 'EN' : 'SW'}
+          </button>
 
           <button type="button" onClick={refreshAll} aria-label={t('refresh')} className="odl-tap flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <RefreshCw size={19} className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
           </button>
 
-          <button type="button" onClick={toggleTheme} aria-label={t('theme_toggle')} aria-pressed={theme === 'dark'} className="odl-tap flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-            <span key={theme} className="odl-pop flex">
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </span>
-          </button>
-
-          <button type="button" onClick={() => selectView('notifications')} aria-label={t('bell_label', { n: urgentCount })} className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+          <button type="button" onClick={() => selectView('notifications')} aria-label={t('bell_label', { n: notifications.length })} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-slate-600 text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
             <span className={urgentCount > 0 ? 'odl-ring flex' : 'flex'}>
               <Bell size={20} />
             </span>
-            {urgentCount > 0 && (
+            {notifications.length > 0 && (
               <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                {urgentCount}
+                {notifications.length}
               </span>
             )}
           </button>
@@ -1226,7 +2729,7 @@ export default function AdminPage() {
                 </Panel>
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="odl-overview-tools grid gap-6 lg:grid-cols-2">
                 <Panel title={t('goal_t')} subtitle={t('goal_s')} action={<Target size={18} className="text-slate-400" />}>
                   <div className="flex flex-wrap items-center gap-5 p-5">
                     <GoalRing pct={goalPct} />
@@ -1258,8 +2761,8 @@ export default function AdminPage() {
                 <Panel title={t('bk_t')} action={<Database size={18} className="text-slate-400" />}>
                   <div className="space-y-3 p-5">
                     <div className="flex items-center gap-3">
-                      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${backupStale ? 'bg-amber-50' : 'bg-emerald-50'}`} aria-hidden="true">
-                        {backupStale ? '⚠️' : '🛡️'}
+                      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${backupStale ? '⚠️' : '✅'}`} aria-hidden="true">
+                        {backupStale ? '⚠️' : '✅'}
                       </span>
                       <div>
                         <p className="text-sm font-bold">
@@ -1290,9 +2793,16 @@ export default function AdminPage() {
                   title={t('o_attention')}
                   subtitle={t('o_attention_s')}
                   action={
-                    <button type="button" onClick={() => selectView('notifications')} className="text-xs font-semibold text-emerald-700 hover:underline">
-                      {t('o_all')}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {notifications.length > 0 && (
+                        <button type="button" onClick={markAllNotificationsRead} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:bg-slate-800">
+                          {t('n_mark_all')}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => selectView('notifications')} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-blue-300 hover:border-slate-500 hover:bg-slate-800">
+                        {t('o_all')}
+                      </button>
+                    </div>
                   }
                 >
                   {notifications.length === 0 ? (
@@ -1301,7 +2811,7 @@ export default function AdminPage() {
                     <ul className="divide-y divide-slate-100">
                       {notifications.slice(0, 5).map((n, i) => (
                         <li key={n.id} className="odl-item" style={stagger(i)}>
-                          <button type="button" onClick={() => openShop(n.shop)} className="flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
+                          <button type="button" onClick={() => openNotification(n)} className="flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
                             <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${SEVERITY[n.severity]}`}>
                               <n.icon size={17} />
                             </div>
@@ -1327,9 +2837,6 @@ export default function AdminPage() {
                             <span className="w-7 shrink-0 text-center text-xl" aria-hidden="true">
                               {index < 3 ? ['🥇', '🥈', '🥉'][index] : `#${index + 1}`}
                             </span>
-                            <span className="odl-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
-                              {avatarFor(shop.id)}
-                            </span>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-semibold">{shopName(shop)}</p>
                               <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
@@ -1348,6 +2855,7 @@ export default function AdminPage() {
           {/* MADUKA */}
           {view === 'shops' && (
             <Panel
+              className="odl-shop-panel"
               title={t('s_title')}
               subtitle={t('s_sub', { a: filteredShops.length, b: list.length })}
               action={
@@ -1365,11 +2873,11 @@ export default function AdminPage() {
                     aria-label={t('s_search_l')}
                     placeholder={t('s_search_p')}
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => { setSearch(e.target.value); setShopPage(1) }}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-10 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                   />
                   {search && (
-                    <button type="button" onClick={() => setSearch('')} aria-label={t('s_clear')} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200">
+                    <button type="button" onClick={() => { setSearch(''); setShopPage(1) }} aria-label={t('s_clear')} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200">
                       <X size={16} />
                     </button>
                   )}
@@ -1380,7 +2888,7 @@ export default function AdminPage() {
                     <button
                       key={f.id}
                       type="button"
-                      onClick={() => setActiveFilter(f.id)}
+                      onClick={() => { setActiveFilter(f.id); setShopPage(1) }}
                       aria-pressed={activeFilter === f.id}
                       className={`odl-tap inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                         activeFilter === f.id ? 'bg-emerald-600 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -1400,20 +2908,17 @@ export default function AdminPage() {
                   emoji={list.length === 0 ? '🏪' : '🔍'}
                   title={list.length === 0 ? t('s_none_t') : t('s_nores_t')}
                   text={list.length === 0 ? t('s_none_x') : t('s_nores_x')}
-                  onClear={list.length === 0 ? undefined : () => { setSearch(''); setActiveFilter('all') }}
+                  onClear={list.length === 0 ? undefined : () => { setSearch(''); setActiveFilter('all'); setShopPage(1) }}
                   clearLabel={t('s_clearf')}
                 />
               ) : (
                 <>
                   {/* Kadi za simu */}
                   <div className="divide-y divide-slate-100 md:hidden">
-                    {filteredShops.map((shop, i) => (
-                      <article key={shop.id} className="odl-item odl-row space-y-3 p-4" style={stagger(i)}>
+                    {visibleShops.map((shop, i) => (
+                      <article key={shop.id} className="odl-item odl-row space-y-3 p-4" style={{ ...stagger(i), backgroundColor: "#050505", borderColor: "#292929", color: "#f5f5f5" }}>
                         <div className="flex items-start justify-between gap-3">
                           <button type="button" onClick={() => openShop(shop)} className="flex min-w-0 items-center gap-3 text-left">
-                            <span className="odl-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xl" aria-hidden="true">
-                              {avatarFor(shop.id)}
-                            </span>
                             <div className="min-w-0">
                               <h3 className="truncate font-bold">{shopName(shop)}</h3>
                               <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
@@ -1428,7 +2933,7 @@ export default function AdminPage() {
                         </div>
                         <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                           <div><p className="text-slate-400">{t('m_orders')}</p><p className="mt-1 font-bold">{shop.orders_count}</p></div>
-                          <div><p className="text-slate-400">{t('m_plan')}</p><p className="mt-1 font-bold">{shop.plan}</p></div>
+                          <div><p className="text-slate-400">{t('m_plan')}</p><p className="mt-1"><PlanBadge plan={shop.plan} /></p></div>
                           <div><p className="text-slate-400">{t('m_expiry')}</p><p className="mt-1 font-bold">{shop.dateText}</p></div>
                         </div>
                         <p className="text-xs text-slate-500">{shop.expiry.label}</p>
@@ -1448,13 +2953,11 @@ export default function AdminPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredShops.map((shop, i) => (
+                        {visibleShops.map((shop, i) => (
                           <tr key={shop.id} className="odl-item odl-row hover:bg-slate-50/70" style={stagger(i)}>
                             <td className="px-4 py-4">
                               <button type="button" onClick={() => openShop(shop)} className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                                <span className="odl-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
-                                  {avatarFor(shop.id)}
-                                </span>
+
                                 <div>
                                   <p className="whitespace-nowrap text-sm font-semibold">{shopName(shop)}</p>
                                   <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} · {t(`h_${shop.health}`)}</p>
@@ -1468,7 +2971,7 @@ export default function AdminPage() {
                             <td className="px-4 py-4">
                               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{shop.orders_count}</span>
                             </td>
-                            <td className="px-4 py-4 text-xs font-semibold text-slate-700">{shop.plan}</td>
+                            <td className="px-4 py-4"><PlanBadge plan={shop.plan} /></td>
                             <td className="px-4 py-4">
                               <p className={`whitespace-nowrap text-xs font-semibold ${shop.expiry.expired ? 'text-red-600' : shop.status.type === 'expiring' ? 'text-amber-600' : 'text-slate-700'}`}>
                                 {shop.dateText}
@@ -1484,6 +2987,15 @@ export default function AdminPage() {
                       </tbody>
                     </table>
                   </div>
+                  {shopPageCount > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+                      <p className="text-xs text-slate-400">{currentShopPage} / {shopPageCount}</p>
+                      <div className="flex gap-2">
+                        <button type="button" disabled={currentShopPage <= 1} onClick={() => setShopPage((page) => Math.max(1, page - 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40">←</button>
+                        <button type="button" disabled={currentShopPage >= shopPageCount} onClick={() => setShopPage((page) => Math.min(shopPageCount, page + 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40">→</button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </Panel>
@@ -1523,7 +3035,6 @@ export default function AdminPage() {
                       const shop = shopById[p.shop_id]
                       return (
                         <li key={p.id} className="odl-item odl-row flex flex-wrap items-center gap-3 px-5 py-3.5" style={stagger(i)}>
-                          <span className="odl-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg" aria-hidden="true">💵</span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold">{shop ? shopName(shop) : '-'}</p>
                             <p className="truncate text-xs text-slate-500">
@@ -1544,7 +3055,25 @@ export default function AdminPage() {
 
           {/* TAARIFA */}
           {view === 'notifications' && (
-            <Panel title={t('n_title')} subtitle={t('n_sub')}>
+            <Panel
+              title={t('n_title')}
+              subtitle={t('n_sub')}
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => selectView('reminders')} className="odl-tap rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+                    {t('nav_reminders')}
+                  </button>
+                  <button type="button" onClick={() => selectView('broadcast')} className="odl-tap rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+                    {t('nav_broadcast')}
+                  </button>
+                  {notifications.length > 0 && (
+                    <button type="button" onClick={markAllNotificationsRead} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:bg-slate-800">
+                      {t('n_mark_all')}
+                    </button>
+                  )}
+                </div>
+              }
+            >
               {notifications.length === 0 ? (
                 <EmptyState emoji="😎" title={t('n_none_t')} text={t('n_none_x')} />
               ) : (
@@ -1565,7 +3094,7 @@ export default function AdminPage() {
                             {t('n_remind')}
                           </ActionButton>
                         )}
-                        <ActionButton onClick={() => openShop(n.shop)}>{t('n_view')}</ActionButton>
+                        <ActionButton onClick={() => openNotification(n)}>{t('n_view')}</ActionButton>
                       </div>
                     </li>
                   ))}
@@ -1690,9 +3219,6 @@ export default function AdminPage() {
                       const link = waLink(shop.phone, fillTemplate(templates.broadcast, shop))
                       return (
                         <li key={shop.id} className="odl-item odl-row flex flex-wrap items-center gap-3 px-5 py-3" style={stagger(i)}>
-                          <span className="odl-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" aria-hidden="true">
-                            {avatarFor(shop.id)}
-                          </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold">{shopName(shop)}</p>
                             <p className="text-xs text-slate-400">{shop.phone || t('r_nophone')}</p>
@@ -1716,12 +3242,61 @@ export default function AdminPage() {
 
           {/* HISTORIA YA ADMIN */}
           {view === 'activity' && (
-            <Panel title={t('av_title')} subtitle={t('av_sub')}>
-              {extra.audit.length === 0 ? (
+            <Panel
+              title={t('av_title')}
+              subtitle={t('av_sub')}
+              action={
+                <button type="button" onClick={async () => {
+                  const rows = [['Date','Admin','Action','Shop','Details'], ...filteredAudit.map((entry) => [
+                    fmtDateTime(entry.created_at, lang),
+                    entry.admin_email || '',
+                    entry.action || '',
+                    entry.shop_name || '',
+                    JSON.stringify(entry.details || {}),
+                  ])]
+                  const esc = (value) => `"${String(value ?? '').replaceAll('"','""')}"`
+                  const csv = '\uFEFF' + rows.map((row) => row.map(esc).join(',')).join('\r\n')
+                  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = 'admin-activity.csv'
+                  document.body.appendChild(a)
+                  a.click()
+                  a.remove()
+                  URL.revokeObjectURL(url)
+                  notify('success', t('toast_csv'))
+                }} className="odl-tap inline-flex h-10 items-center gap-2 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-300">
+                  <Download size={14} />
+                  CSV
+                </button>
+              }
+            >
+              <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
+                <input
+                  type="search"
+                  value={activitySearch}
+                  onChange={(event) => setActivitySearch(event.target.value)}
+                  placeholder={lang === 'sw' ? 'Tafuta shop au admin...' : 'Search shop or admin...'}
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-600 px-3 text-sm"
+                />
+                <select
+                  value={activityFilter}
+                  onChange={(event) => setActivityFilter(event.target.value)}
+                  className="h-10 rounded-lg border border-slate-600 px-3 text-sm"
+                >
+                  <option value="all">{lang === 'sw' ? 'Vitendo vyote' : 'All actions'}</option>
+                  <option value="set_active">Enable / Disable</option>
+                  <option value="set_plan">Payment</option>
+                  <option value="extend_30">+30 days</option>
+                  <option value="add_note">Note</option>
+                  <option value="review_order_payment">Payment review</option>
+                </select>
+              </div>
+              {filteredAudit.length === 0 ? (
                 <EmptyState emoji="📜" title={t('av_none_t')} text={t('av_none_x')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {extra.audit.map((entry, i) => {
+                  {filteredAudit.map((entry, i) => {
                     const Icon = auditIcon(entry.action)
                     return (
                       <li key={entry.id} className="odl-item flex items-center gap-3 px-5 py-3.5" style={stagger(i)}>
@@ -1743,17 +3318,78 @@ export default function AdminPage() {
 
           {/* LINKS */}
           {view === 'links' && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LINKS.map((link, i) => (
-                <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" style={stagger(i)} className="odl-item odl-lift group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold">{link.name}</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">{t(link.desc)}</p>
+            <>
+              <Panel
+                title={t('nav_links')}
+                subtitle={lang === 'sw' ? 'Tovuti na zana muhimu za kuendesha OdaLink.' : 'Important websites and tools for running OdaLink.'}
+                action={
+                  <ActionButton variant="primary" onClick={() => setLinkEditor({ originalUrl: null, name: '', url: '', description: '' })}>
+                    <Plus size={14} />
+                    {lang === 'sw' ? 'Ongeza link' : 'Add link'}
+                  </ActionButton>
+                }
+              >
+                {quickLinks.length === 0 ? (
+                  <EmptyState emoji="🔗" title={lang === 'sw' ? 'Hakuna links' : 'No links'} text={lang === 'sw' ? 'Ongeza link ya kwanza.' : 'Add your first link.'} />
+                ) : (
+                  <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {quickLinks.map((link, i) => (
+                      <div key={link.id || link.url} style={stagger(i)} data-quick-link className="odl-item odl-lift odl-link-card group relative rounded-xl p-4">
+                        <a href={link.url} target="_blank" rel="noopener noreferrer" className="flex min-h-24 items-start gap-3 pr-24 focus-visible:outline-none">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold">{link.name}</p>
+                            <p className="mt-1 text-xs leading-5 text-slate-500">{link.desc && link.desc.startsWith('l_') ? t(link.desc) : (link.desc || link.url)}</p>
+                          </div>
+                        </a>
+                        <div className="absolute right-3 top-3 flex items-center gap-2">
+                          <button type="button" title={lang === 'sw' ? 'Hariri link' : 'Edit link'} aria-label={lang === 'sw' ? 'Hariri link' : 'Edit link'} onClick={() => setLinkEditor({ originalUrl: link.url, name: link.name, url: link.url, description: link.desc && !link.desc.startsWith('l_') ? link.desc : '' })} className="odl-link-action odl-link-edit flex items-center justify-center rounded-lg">
+                            <Pencil size={14} />
+                          </button>
+                          <button type="button" title={lang === 'sw' ? 'Futa link' : 'Delete link'} aria-label={lang === 'sw' ? 'Futa link' : 'Delete link'} onClick={() => deleteQuickLink(link.id || link.url)} className="odl-link-action odl-link-delete flex items-center justify-center rounded-lg">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <ExternalLink size={17} className="shrink-0 text-slate-300 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </a>
-              ))}
-            </div>
+                )}
+              </Panel>
+
+              {linkEditor && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+                  <button type="button" aria-label={lang === 'sw' ? 'Funga' : 'Close'} className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setLinkEditor(null)} />
+                  <form onSubmit={saveQuickLink} className="odl-link-editor relative w-full max-w-md rounded-2xl border p-5 shadow-2xl">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-extrabold tracking-tight">{linkEditor.originalUrl ? (lang === 'sw' ? 'Hariri link' : 'Edit link') : (lang === 'sw' ? 'Ongeza link' : 'Add link')}</h2>
+                        <p className="mt-1 text-xs text-slate-400">{lang === 'sw' ? 'Weka jina, URL na maelezo mafupi.' : 'Set a name, URL and short description.'}</p>
+                      </div>
+                      <button type="button" aria-label={lang === 'sw' ? 'Funga' : 'Close'} onClick={() => setLinkEditor(null)} className="odl-link-modal-close flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                        <X size={18} />
+                      </button>
+                    </div>
+                    <div className="mt-5 space-y-4">
+                      <label className="block">
+                        <span className="odl-field-label mb-1.5 block text-xs font-bold">{lang === 'sw' ? 'Jina la link' : 'Link name'}</span>
+                        <input name="name" defaultValue={linkEditor.name} required placeholder={lang === 'sw' ? 'Mfano: Supabase' : 'Example: Supabase'} className={`odl-link-field ${inputClass}`} />
+                      </label>
+                      <label className="block">
+                        <span className="odl-field-label mb-1.5 block text-xs font-bold">URL</span>
+                        <input name="url" defaultValue={linkEditor.url} required type="url" placeholder="https://example.com" className={`odl-link-field ${inputClass}`} />
+                      </label>
+                      <label className="block">
+                        <span className="odl-field-label mb-1.5 block text-xs font-bold">{lang === 'sw' ? 'Maelezo' : 'Description'} <span className="font-normal opacity-70">({lang === 'sw' ? 'si lazima' : 'optional'})</span></span>
+                        <input name="description" defaultValue={linkEditor.description} placeholder={lang === 'sw' ? 'Mfano: Database na Authentication' : 'Example: Database and Authentication'} className={`odl-link-field ${inputClass}`} />
+                      </label>
+                    </div>
+                    <div className="mt-6 grid grid-cols-2 gap-3">
+                      <ActionButton onClick={() => setLinkEditor(null)}>{lang === 'sw' ? 'Ghairi' : 'Cancel'}</ActionButton>
+                      <ActionButton variant="primary" submit>{lang === 'sw' ? 'Hifadhi' : 'Save'}</ActionButton>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </>
           )}
 
           {/* MIPANGILIO */}
@@ -1821,10 +3457,7 @@ export default function AdminPage() {
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => setDrawerId(null)} />
           <aside role="dialog" aria-modal="true" aria-labelledby="drawer-title" className="odl-slide absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-start gap-3 border-b border-slate-100 p-5">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl" aria-hidden="true">
-                {avatarFor(drawerShop.id)}
-              </span>
+            <div className="odl-drawer-header flex items-start gap-3 border-b border-slate-100 p-5">
               <div className="min-w-0 flex-1">
                 <h2 id="drawer-title" className="truncate text-lg font-bold">{shopName(drawerShop)}</h2>
                 <p className="truncate text-xs text-slate-500">{drawerShop.owner_email || '-'} · {drawerShop.phone || '-'}</p>
@@ -1833,20 +3466,27 @@ export default function AdminPage() {
                   <HealthBadge health={drawerShop.health} t={t} />
                 </div>
               </div>
-              <button type="button" onClick={() => setDrawerId(null)} aria-label={t('d_close')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+              <button type="button" onClick={() => setDrawerId(null)} aria-label={t('d_close')} className="odl-drawer-close flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                 <X size={18} />
               </button>
             </div>
 
             <div className="flex-1 space-y-6 overflow-y-auto p-5">
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_orders')}</p><p className="mt-1 text-lg font-bold">{drawerShop.orders_count}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_products')}</p><p className="mt-1 text-lg font-bold">{detail?.productsCount ?? '-'}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_last')}</p><p className="mt-1 text-sm font-bold">{lastText(drawerShop).replace(/^[^:]+: /, '')}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3"><p className="text-slate-400">{t('d_plan')}</p><p className="mt-1 text-sm font-bold">{drawerShop.plan} · {drawerShop.expiry.label}</p></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="odl-drawer-stat">
+                  <p>{t('d_products')}</p>
+                  <strong>{detailLoading && !detail ? t('d_loading') : detail?.productsCount ?? 0}</strong>
+                </div>
+                <div className="odl-drawer-stat">
+                  <p>{t('d_plan')}</p>
+                  <strong>{drawerShop.plan} · {drawerShop.expiry.label}</strong>
+                </div>
               </div>
-
-              <div className="space-y-2">
+              <div className="odl-drawer-joined">
+                <span>{t('d_joined')}</span>
+                <strong>{fmtDate(drawerShop.created_at, lang)}</strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <ShopActions shop={drawerShop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} t={t} />
                 {waLink(drawerShop.phone, '') && (
                   <a href={waLink(drawerShop.phone, '')} target="_blank" rel="noopener noreferrer" className={`${btnBase} ${btnVariants.secondary}`}>
@@ -1856,7 +3496,7 @@ export default function AdminPage() {
                 )}
               </div>
 
-              <section>
+              <section className="odl-drawer-section">
                 <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><StickyNote size={15} /> {t('d_notes')}</h3>
                 <div className="flex gap-2">
                   <input
@@ -1888,7 +3528,7 @@ export default function AdminPage() {
                 )}
               </section>
 
-              <section>
+              <section className="odl-drawer-section">
                 <h3 className="mb-2 text-sm font-bold">{t('d_pay')}</h3>
                 {(detail?.payments || []).length === 0 ? (
                   <p className="text-xs text-slate-400">{t('d_no_pay')}</p>
@@ -1907,27 +3547,7 @@ export default function AdminPage() {
                 )}
               </section>
 
-              <section>
-                <h3 className="mb-2 text-sm font-bold">{t('d_recent')}</h3>
-                {(detail?.orders || []).length === 0 ? (
-                  <p className="text-xs text-slate-400">{detailLoading && !detail ? t('d_loading') : t('d_no_orders')}</p>
-                ) : (
-                  <ul className="divide-y divide-slate-100">
-                    {detail.orders.map((o) => (
-                      <li key={o.id} className="flex items-center justify-between gap-3 py-2 text-xs">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{o.customer_name || o.customer || o.buyer_name || '-'}</p>
-                          <p className="text-slate-400">{fmtDateTime(o.created_at, lang)}</p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          {o.total != null && <p className="font-bold">{fmtMoney(o.total)}</p>}
-                          {o.status && <p className="text-slate-400">{o.status}</p>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+
             </div>
           </aside>
         </div>
@@ -2037,3 +3657,18 @@ export default function AdminPage() {
     </div>
   )
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

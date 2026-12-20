@@ -1,0 +1,59 @@
+import { supabase } from '../../../../lib/supabase'
+import {
+  errorResponse,
+  getClientIp,
+  isUuid,
+  rateLimit,
+} from '../../../../lib/apiHelpers'
+
+export const dynamic = 'force-dynamic'
+
+function readString(value, max = 200) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
+
+export async function POST(request) {
+  const limited = rateLimit(`checkout-proof:${getClientIp(request)}`, 10, 60_000)
+  if (!limited.ok) {
+    return errorResponse('Too many proof submissions. Please wait.', 429, limited.retryAfter)
+  }
+
+  let body
+  try {
+    body = await request.json()
+  } catch {
+    return errorResponse('Invalid request.')
+  }
+
+  const orderId = readString(body?.orderId, 80)
+  const phone = readString(body?.phone, 40)
+  const paymentMethod = readString(body?.paymentMethod, 60)
+  const paymentReference = readString(body?.paymentReference, 120)
+  const smsText = readString(body?.smsText, 2000)
+  const fileName = readString(body?.fileName, 180)
+  const mimeType = readString(body?.mimeType, 80)
+  const contentBase64 = typeof body?.contentBase64 === 'string'
+    ? body.contentBase64.trim()
+    : ''
+
+  if (!isUuid(orderId)) return errorResponse('Invalid order.')
+  if (phone.replace(/\D/g, '').length < 9) return errorResponse('Please enter a valid phone number.')
+  if (!paymentMethod) return errorResponse('Choose a payment method.')
+
+  const { data, error } = await supabase.rpc('submit_order_payment', {
+    p_order_id: orderId,
+    p_customer_phone: phone,
+    p_payment_method: paymentMethod,
+    p_payment_reference: paymentReference || null,
+    p_sms_text: smsText || null,
+    p_file_name: fileName || null,
+    p_mime_type: mimeType || null,
+    p_content_base64: contentBase64 || null,
+  })
+
+  if (error) {
+    return errorResponse(error.message || 'Payment proof could not be saved.', 400)
+  }
+
+  return Response.json(data)
+}

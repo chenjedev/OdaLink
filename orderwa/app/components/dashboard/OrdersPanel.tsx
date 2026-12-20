@@ -373,16 +373,17 @@ export default function OrdersPanel({
       if (!ok) return;
     }
 
-    const { data, error: updateErr } = await supabase
-      .from("orders")
-      .update({ status: newStatus })
-      .eq("id", orderId)
-      .select("id");
+    const { data, error: updateErr } = await supabase.rpc("set_order_status", {
+      p_order_id: orderId,
+      p_status: newStatus,
+      p_actor: "seller",
+    });
 
-    if (updateErr || !data || data.length === 0) {
+    if (updateErr || !data) {
       console.error("Update status failed:", updateErr?.message);
       setError(
-        t("Could not update the status", "Imeshindwa kubadilisha hali ya oda")
+        updateErr?.message ||
+          t("Could not update the status", "Imeshindwa kubadilisha hali ya oda")
       );
       return;
     }

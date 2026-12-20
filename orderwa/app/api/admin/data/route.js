@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+﻿import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../lib/adminAuth'
 
@@ -10,35 +10,55 @@ const EAT = 3 * 3600000 // Tanzania ni UTC+3
 const dayKey = (ts) => new Date(ts + EAT).toISOString().slice(0, 10)
 
 export async function GET(request) {
-  const auth = await requireAdmin(request)
-  if (auth.error) return NextResponse.json({ error: 'forbidden' }, { status: auth.error })
+  const admin = await requireAdmin(request)
+  if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   const shopId = new URL(request.url).searchParams.get('shop_id')
 
   /* Maelezo ya duka moja (drawer) */
   if (shopId) {
-    const [orders, products, notes, payments] = await Promise.all([
-      supabaseAdmin.from('orders').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(8),
-      supabaseAdmin.from('products').select('id', { count: 'exact', head: true }).eq('shop_id', shopId),
+    const [products, notes, payments, events] = await Promise.all([
+      supabaseAdmin.from('products').select('id', { count: 'exact' }).eq('shop_id', shopId),
       supabaseAdmin.from('shop_notes').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(50),
       supabaseAdmin.from('payments').select('*').eq('shop_id', shopId).order('paid_at', { ascending: false }).limit(20),
+      supabaseAdmin.from('store_events').select('event_type').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(5000),
     ])
 
+    const funnel = {product_view: 0, add_to_cart: 0, checkout_start: 0, order_created: 0, payment_submitted: 0, payment_verified: 0}
+    for (const event of events.data || []) {
+      if (event.event_type in funnel) funnel[event.event_type] += 1
+    }
+
     return NextResponse.json({
-      orders: orders.data || [],
-      productsCount: products.count ?? null,
+      productsCount: products.count ?? products.data?.length ?? 0,
       notes: notes.data || [],
       payments: payments.data || [],
+      funnel,
     })
   }
 
   /* Muhtasari wa jumla */
-  const [orders, shops, payments, audit] = await Promise.all([
+  const [orders, shops, payments, audit, lowStock, events] = await Promise.all([
     supabaseAdmin.from('orders').select('shop_id, created_at').order('created_at', { ascending: false }).limit(20000),
-    supabaseAdmin.from('shops').select('created_at'),
+    supabaseAdmin.from('shops').select('id, name, slug, created_at'),
     supabaseAdmin.from('payments').select('*').order('paid_at', { ascending: false }).limit(300),
-    supabaseAdmin.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(100),
+    supabaseAdmin.from('admin_audit').select('*').order('created_at', { ascending: false }),
+    supabaseAdmin.from('products').select('shop_id, name, stock').lte('stock', 3).gt('stock', 0).eq('is_active', true).order('stock', { ascending: true }).limit(200),
+    supabaseAdmin.from('store_events').select('event_type').order('created_at', { ascending: false }).limit(20000),
   ])
+
+  const shopNameById = new Map((shops.data || []).map((s) => [s.id, s.name || s.slug || 'Shop']))
+  const lowStockByShop = {}
+  for (const p of lowStock.data || []) {
+    if (!lowStockByShop[p.shop_id]) lowStockByShop[p.shop_id] = {name: shopNameById.get(p.shop_id) || 'Shop', count: 0, items: []}
+    lowStockByShop[p.shop_id].count += 1
+    if (lowStockByShop[p.shop_id].items.length < 4) lowStockByShop[p.shop_id].items.push(`${p.name} (${p.stock})`)
+  }
+
+  const funnel = {product_view: 0, add_to_cart: 0, checkout_start: 0, order_created: 0, payment_submitted: 0, payment_verified: 0}
+  for (const event of events.data || []) {
+    if (event.event_type in funnel) funnel[event.event_type] += 1
+  }
 
   const now = Date.now()
 
@@ -71,5 +91,10 @@ export async function GET(request) {
     lastOrder,
     payments: payments.data || [],
     audit: audit.data || [],
+    lowStock: Object.entries(lowStockByShop).map(([shop_id, value]) => ({shop_id, ...value})),
+    funnel,
   })
 }
+
+
+

@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackEvent } from "../../lib/trackEvent";
 
 function CheckoutForm({
   cart,
@@ -22,8 +22,8 @@ function CheckoutForm({
 
   const t = (en, sw) => (lang === "sw" ? sw : en);
 
-  async function continueToPayment(e) {
-    e.preventDefault();
+  async function continueToPayment(event) {
+    event.preventDefault();
     setError("");
 
     if (!shopId || !shopSlug) {
@@ -47,15 +47,26 @@ function CheckoutForm({
     }
 
     if (!cart || cart.length === 0) {
-      setError(
-        t("Your cart is empty.", "Kikapu chako hakina bidhaa.")
-      );
+      setError(t("Your cart is empty.", "Kikapu chako hakina bidhaa."));
       return;
     }
 
     setLoading(true);
 
     try {
+      const saved = sessionStorage.getItem("odLinkCheckout");
+      const previous = saved ? JSON.parse(saved) : null;
+      const sameCart =
+        previous?.shopId === shopId &&
+        previous?.phone === phone.trim() &&
+        JSON.stringify(previous?.cart) === JSON.stringify(cart);
+      const idempotencyKey =
+        sameCart && previous?.idempotencyKey
+          ? previous.idempotencyKey
+          : typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `od-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
       const checkoutData = {
         shopId,
         shopName: shopName || "",
@@ -66,16 +77,12 @@ function CheckoutForm({
         cart,
         cartTotal,
         lang,
+        idempotencyKey,
       };
 
-      sessionStorage.setItem(
-        "odLinkCheckout",
-        JSON.stringify(checkoutData)
-      );
-
-      router.push(
-        `/checkout/${encodeURIComponent(shopSlug)}/payment`
-      );
+      sessionStorage.setItem("odLinkCheckout", JSON.stringify(checkoutData));
+      trackEvent(shopId, "checkout_start", null, {items: cart.length});
+      router.push(`/checkout/${encodeURIComponent(shopSlug)}/payment`);
     } catch (err) {
       console.error("Checkout navigation error:", err);
       setError(
@@ -93,24 +100,18 @@ function CheckoutForm({
       <form onSubmit={continueToPayment}>
         <input
           type="text"
-          placeholder={t(
-            "Your name, eg. John Doe",
-            "Jina lako, mfano John Doe"
-          )}
+          placeholder={t("Your name, eg. John Doe", "Jina lako, mfano John Doe")}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(event) => setName(event.target.value)}
           autoComplete="name"
           required
         />
 
         <input
           type="tel"
-          placeholder={t(
-            "Phone, eg. 0712345678",
-            "Namba ya simu, mfano 0712345678"
-          )}
+          placeholder={t("Phone, eg. 0712345678", "Namba ya simu, mfano 0712345678")}
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(event) => setPhone(event.target.value)}
           autoComplete="tel"
           required
         />
@@ -133,8 +134,8 @@ function CheckoutForm({
           {loading
             ? t("Opening checkout...", "Inafungua checkout...")
             : t(
-                `Proceed to checkout · ${Number(cartTotal).toLocaleString()} TZS`,
-                `Endelea na malipo · ${Number(cartTotal).toLocaleString()} TZS`
+                `Proceed to checkout - ${Number(cartTotal).toLocaleString()} TZS`,
+                `Endelea na malipo - ${Number(cartTotal).toLocaleString()} TZS`
               )}
         </button>
       </form>

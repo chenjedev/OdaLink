@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
+import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
+import {
+  createServerOrder,
+  ensureIdempotencyKey,
+  orderStatusHref,
+  rememberOrder,
+  submitOrderPayment,
+} from "../../../../lib/clientCheckout";
 
 const PAYMENT_OPTIONS = [
   { value: "mpesa", label: "M-Pesa", ussd: "*150*00#", color: "#e60000", mark: "M" },
@@ -98,9 +106,11 @@ export default function InstructionsPage() {
   const [copiedKey, setCopiedKey] = useState("");
   const [showSms, setShowSms] = useState(false);
   const [confirmation, setConfirmation] = useState("");
+  const [proofFile, setProofFile] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [orderId, setOrderId] = useState(null);
 
   const t = (en, sw) => (checkout?.lang === "sw" ? sw : en);
 
@@ -134,7 +144,10 @@ export default function InstructionsPage() {
           return;
         }
 
-        if (active) setCheckout(data);
+        const verified = await verifyCheckoutCart(data.shopId, data.cart);
+        if (active) {
+          setCheckout(ensureIdempotencyKey({ ...data, cartTotal: verified.total }));
+        }
 
         const { data: method, error: paymentError } = await supabase
           .from("shop_payment_methods")
@@ -222,31 +235,26 @@ export default function InstructionsPage() {
     const whatsappWindow = window.open("about:blank", "_blank");
 
     try {
-      const items = checkout.cart.map((item) => ({
-        product_id: item.id,
-        name: item.name,
-        price: Number(item.price),
-        quantity: Number(item.quantity),
-      }));
+      const order = await createServerOrder(checkout, {
+        method: payment.method,
+        reference: payment.account_number || "",
+      });
 
-      // Saved as pending: "I have paid" is not proof of payment
-      // until the seller checks it.
-      const { data: order, error: insertError } = await supabase
-        .from("orders")
-        .insert({
-          shop_id: checkout.shopId,
-          customer_name: checkout.name.trim(),
-          customer_phone: checkout.phone.trim(),
-          items,
-          total,
-          status: "pending",
-        })
-        .select("id")
-        .single();
+      const verifiedTotal = Number(order.total) || Number(checkout.cartTotal) || 0;
+      const items = Array.isArray(order.items) ? order.items : checkout.cart;
 
-      if (insertError) throw insertError;
+      if (confirmation.trim() || proofFile) {
+        await submitOrderPayment({
+          orderId: order.order_id,
+          phone: checkout.phone,
+          method: payment.method,
+          reference: payment.account_number || "",
+          smsText: confirmation.trim(),
+          file: proofFile,
+        });
+      }
 
-      const itemLines = checkout.cart.map(
+      const itemLines = items.map(
         (item) =>
           `- ${item.name} x${item.quantity}: ${(
             Number(item.price) * Number(item.quantity)
@@ -258,14 +266,14 @@ export default function InstructionsPage() {
       const message = [
         `Habari ${checkout.shopName || ""}, nimelipa kupitia ${paymentLabel}.`,
         "",
-        `Oda ID: ${order.id}`,
+        `Oda ID: ${order.order_id}`,
         `Jina: ${checkout.name.trim()}`,
         `Simu ya mteja: ${checkout.phone.trim()}`,
         "",
         "Bidhaa:",
         ...itemLines,
         "",
-        `Jumla: ${total.toLocaleString()} TZS`,
+        `Jumla: ${verifiedTotal.toLocaleString()} TZS`,
         `Njia ya malipo: ${paymentLabel}`,
         `Jina la akaunti: ${payment.account_name || "-"}`,
         `Namba ya malipo: ${payment.account_number || "-"}`,
@@ -282,8 +290,10 @@ export default function InstructionsPage() {
       )}`;
 
       setWhatsappUrl(url);
+      setOrderId(order.order_id);
       setSuccess(true);
 
+      rememberOrder(order, checkout);
       localStorage.removeItem(`cart:${shopSlug}`);
       sessionStorage.removeItem("odLinkCheckout");
 
@@ -299,6 +309,11 @@ export default function InstructionsPage() {
         err?.message?.includes("Not enough stock") ||
           err?.message?.includes("Product not available") ||
           err?.message?.includes("Invalid quantity")
+          ? err.message
+          : err?.message?.includes("Could not verify products") ||
+            err?.message?.includes("no longer available") ||
+            err?.message?.includes("out of stock") ||
+            err?.message?.includes("Invalid quantity")
           ? err.message
           : t(
               "The order was not saved. Please try again.",
@@ -341,6 +356,15 @@ export default function InstructionsPage() {
               style={styles.primaryButton}
             >
               {t("Send on WhatsApp", "Tuma ujumbe WhatsApp")}
+            </a>
+          )}
+
+          {checkout && orderId && (
+            <a
+              href={orderStatusHref({order_id: orderId}, checkout)}
+              style={styles.trackButton}
+            >
+              {t("Track order status", "Fuatilia hali ya oda")}
             </a>
           )}
 
@@ -530,6 +554,17 @@ export default function InstructionsPage() {
             style={styles.textarea}
           />
         )}
+
+        <label style={styles.fileLabel}>
+          {t("Upload payment proof (optional)", "Pakia uthibitisho wa malipo (si lazima)")}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={(event) => setProofFile(event.target.files?.[0] || null)}
+            style={styles.fileInput}
+          />
+          {proofFile && <span style={styles.fileName}>{proofFile.name}</span>}
+        </label>
 
         <p style={styles.note}>
           {t(
@@ -733,6 +768,42 @@ const styles = {
     boxSizing: "border-box",
     fontSize: 15,
     cursor: "pointer",
+  },
+  trackButton: {
+    display: "block",
+    width: "100%",
+    marginTop: 10,
+    padding: 12,
+    color: "#0f766e",
+    background: "#f0fdfa",
+    border: "1.5px solid #99f6e4",
+    borderRadius: 14,
+    boxSizing: "border-box",
+    fontSize: 15,
+    fontWeight: 700,
+    textAlign: "center",
+    textDecoration: "none",
+    cursor: "pointer",
+  },
+  fileLabel: {
+    display: "block",
+    marginTop: 12,
+    color: "#475569",
+    fontSize: 13,
+    lineHeight: 1.5,
+  },
+  fileInput: {
+    display: "block",
+    width: "100%",
+    marginTop: 6,
+    fontSize: 13,
+  },
+  fileName: {
+    display: "block",
+    marginTop: 4,
+    color: "#0f766e",
+    fontSize: 12,
+    overflowWrap: "anywhere",
   },
   textarea: {
     display: "block",

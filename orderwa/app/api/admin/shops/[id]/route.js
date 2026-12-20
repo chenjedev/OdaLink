@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+﻿import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '../../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../../lib/adminAuth'
 
@@ -12,8 +12,8 @@ function extendedExpiry(current) {
 }
 
 export async function PATCH(request, { params }) {
-  const auth = await requireAdmin(request)
-  if (auth.error) return NextResponse.json({ error: 'forbidden' }, { status: auth.error })
+  const admin = await requireAdmin(request)
+  if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   const { id } = await params
   let body
@@ -31,7 +31,7 @@ export async function PATCH(request, { params }) {
 
   if (shopError || !shop) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
-  const adminEmail = auth.user.email
+  const adminEmail = admin.email
   const name = shop.name || shop.slug
 
   async function audit(action, details = {}) {
@@ -88,8 +88,10 @@ export async function PATCH(request, { params }) {
       .from('shop_notes')
       .insert({ shop_id: shop.id, body: text, author: adminEmail })
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    await audit('add_note', { length: text.length })
     return NextResponse.json({ ok: true })
   }
 
   return NextResponse.json({ error: 'unknown_action' }, { status: 400 })
 }
+
