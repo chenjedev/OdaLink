@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -1595,9 +1595,9 @@ function MiniBars({ data, labelFor, unit, loadingText }) {
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
           <p className="text-3xl font-bold tracking-tight">{data[shown].value}</p>
-          <p className="text-xs text-slate-500">{unit} � {labelFor(data[shown])}</p>
+          <p className="text-xs text-slate-500">{unit} · {labelFor(data[shown])}</p>
         </div>
-        <p className="text-xs font-semibold text-slate-400">� {total}</p>
+        <p className="text-xs font-semibold text-slate-400">Σ {total}</p>
       </div>
       <div className="relative h-44" onMouseLeave={() => setHover(null)}>
         <svg
@@ -2175,7 +2175,7 @@ export default function AdminPage() {
   function fireConfetti(big) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    const emojis = ['??', '??', '?', '???', '??', '??']
+    const emojis = ['🎉', '💰', '✨', '🛍️', '🎊', '💚']
     const count = big ? 60 : 32
     setConfetti(
       Array.from({ length: count }, (_, id) => ({
@@ -2687,7 +2687,7 @@ export default function AdminPage() {
                 <span className="odl-blob pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full" style={{ background: 'rgba(255,255,255,.1)', animationDelay: '-3s' }} aria-hidden="true" />
                 <div className="relative">
                   <p className="text-2xl font-bold tracking-tight sm:text-3xl">
-                    {greeting}, {t('boss')}! <span className="odl-wave" aria-hidden="true">??</span>
+                    {greeting}, {t('boss')}! <span className="odl-wave" aria-hidden="true">👋</span>
                   </p>
                   <p className="mt-2 text-sm sm:text-base" style={{ color: 'rgba(255,255,255,.9)' }}>{t('quips')[quipIndex]}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -2761,8 +2761,8 @@ export default function AdminPage() {
                 <Panel title={t('bk_t')} action={<Database size={18} className="text-slate-400" />}>
                   <div className="space-y-3 p-5">
                     <div className="flex items-center gap-3">
-                      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${backupStale ? '??' : '?'}`} aria-hidden="true">
-                        {backupStale ? '??' : '?'}
+                      <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${backupStale ? '⚠️' : '✅'}`} aria-hidden="true">
+                        {backupStale ? '⚠️' : '✅'}
                       </span>
                       <div>
                         <p className="text-sm font-bold">
@@ -2806,7 +2806,7 @@ export default function AdminPage() {
                   }
                 >
                   {notifications.length === 0 ? (
-                    <EmptyState emoji="?" title={t('o_ok_t')} text={t('o_ok_x')} />
+                    <EmptyState emoji="✨" title={t('o_ok_t')} text={t('o_ok_x')} />
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {notifications.slice(0, 5).map((n, i) => (
@@ -2828,14 +2828,14 @@ export default function AdminPage() {
 
                 <Panel title={t('o_top')} subtitle={t('o_top_s')}>
                   {topShops.length === 0 ? (
-                    <EmptyState emoji="??" title={t('o_noorders_t')} text={t('o_noorders_x')} />
+                    <EmptyState emoji="📭" title={t('o_noorders_t')} text={t('o_noorders_x')} />
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {topShops.map((shop, index) => (
                         <li key={shop.id} className="odl-item odl-row" style={stagger(index)}>
                           <button type="button" onClick={() => openShop(shop)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500">
                             <span className="w-7 shrink-0 text-center text-xl" aria-hidden="true">
-                              {index < 3 ? ['??', '??', '??'][index] : `#${index + 1}`}
+                              {index < 3 ? ['🥇', '🥈', '🥉'][index] : `#${index + 1}`}
                             </span>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-semibold">{shopName(shop)}</p>
@@ -2905,7 +2905,7 @@ export default function AdminPage() {
 
               {filteredShops.length === 0 ? (
                 <EmptyState
-                  emoji={list.length === 0 ? '??' : '??'}
+                  emoji={list.length === 0 ? '🏪' : '🔍'}
                   title={list.length === 0 ? t('s_none_t') : t('s_nores_t')}
                   text={list.length === 0 ? t('s_none_x') : t('s_nores_x')}
                   onClear={list.length === 0 ? undefined : () => { setSearch(''); setActiveFilter('all'); setShopPage(1) }}
@@ -2960,7 +2960,7 @@ export default function AdminPage() {
 
                                 <div>
                                   <p className="whitespace-nowrap text-sm font-semibold">{shopName(shop)}</p>
-                                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} � {t(`h_${shop.health}`)}</p>
+                                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} · {t(`h_${shop.health}`)}</p>
                                 </div>
                               </button>
                             </td>
@@ -2991,8 +2991,8 @@ export default function AdminPage() {
                     <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
                       <p className="text-xs text-slate-400">{currentShopPage} / {shopPageCount}</p>
                       <div className="flex gap-2">
-                        <button type="button" disabled={currentShopPage <= 1} onClick={() => setShopPage((page) => Math.max(1, page - 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40"></button>
-                        <button type="button" disabled={currentShopPage >= shopPageCount} onClick={() => setShopPage((page) => Math.min(shopPageCount, page + 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40"></button>
+                        <button type="button" disabled={currentShopPage <= 1} onClick={() => setShopPage((page) => Math.max(1, page - 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40">←</button>
+                        <button type="button" disabled={currentShopPage >= shopPageCount} onClick={() => setShopPage((page) => Math.min(shopPageCount, page + 1))} className="odl-tap h-9 rounded-lg border border-slate-600 px-3 text-xs font-semibold disabled:opacity-40">→</button>
                       </div>
                     </div>
                   )}
@@ -3006,9 +3006,9 @@ export default function AdminPage() {
             <>
               <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                 {[
-                  { label: t('pv_month'), value: fmtMoney(monthRevenue), emoji: '??' },
-                  { label: t('pv_total'), value: fmtMoney(totalRevenue), emoji: '??' },
-                  { label: t('pv_count'), value: extra.payments.length.toLocaleString('en-US'), emoji: '??' },
+                  { label: t('pv_month'), value: fmtMoney(monthRevenue), emoji: '📅' },
+                  { label: t('pv_total'), value: fmtMoney(totalRevenue), emoji: '🏦' },
+                  { label: t('pv_count'), value: extra.payments.length.toLocaleString('en-US'), emoji: '🧾' },
                 ].map((c, i) => (
                   <div key={c.label} className="odl-item odl-lift rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" style={stagger(i)}>
                     <p className="text-sm font-medium text-slate-500"><span aria-hidden="true">{c.emoji}</span> {c.label}</p>
@@ -3021,14 +3021,19 @@ export default function AdminPage() {
                 title={t('pv_title')}
                 subtitle={t('pv_sub')}
                 action={
-                  <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
-                    <Download size={14} />
-                    {t('s_export')}
-                  </ActionButton>
+                  <div className="flex flex-wrap gap-2">
+                    <ActionButton onClick={() => router.push('/dashboard/admin/subscription-payments')}>
+                      Subscription payments
+                    </ActionButton>
+                    <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
+                      <Download size={14} />
+                      {t('s_export')}
+                    </ActionButton>
+                  </div>
                 }
               >
                 {extra.payments.length === 0 ? (
-                  <EmptyState emoji="??" title={t('pv_none_t')} text={t('pv_none_x')} />
+                  <EmptyState emoji="💰" title={t('pv_none_t')} text={t('pv_none_x')} />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {extra.payments.map((p, i) => {
@@ -3038,8 +3043,8 @@ export default function AdminPage() {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold">{shop ? shopName(shop) : '-'}</p>
                             <p className="truncate text-xs text-slate-500">
-                              {fmtDateTime(p.paid_at, lang)} � {t(`pm_${p.method}`)}
-                              {p.reference ? ` � ${p.reference}` : ''}
+                              {fmtDateTime(p.paid_at, lang)} · {t(`pm_${p.method}`)}
+                              {p.reference ? ` · ${p.reference}` : ''}
                             </p>
                             <p className="truncate text-[11px] text-slate-400">{t('pv_by', { who: p.recorded_by })}</p>
                           </div>
@@ -3075,7 +3080,7 @@ export default function AdminPage() {
               }
             >
               {notifications.length === 0 ? (
-                <EmptyState emoji="??" title={t('n_none_t')} text={t('n_none_x')} />
+                <EmptyState emoji="😎" title={t('n_none_t')} text={t('n_none_x')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {notifications.map((n, i) => (
@@ -3120,7 +3125,7 @@ export default function AdminPage() {
                 }
               >
                 {reminderShops.length === 0 ? (
-                  <EmptyState emoji="??" title={t('r_none_t')} text={t('r_none_x')} />
+                  <EmptyState emoji="🎉" title={t('r_none_t')} text={t('r_none_x')} />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {reminderShops.map((shop, i) => {
@@ -3212,7 +3217,7 @@ export default function AdminPage() {
 
               <Panel title={t('b_rec', { n: recipients.length })}>
                 {recipients.length === 0 ? (
-                  <EmptyState emoji="??" title={t('b_none_t')} text={t('b_none_x')} />
+                  <EmptyState emoji="📭" title={t('b_none_t')} text={t('b_none_x')} />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {recipients.map((shop, i) => {
@@ -3293,7 +3298,7 @@ export default function AdminPage() {
                 </select>
               </div>
               {filteredAudit.length === 0 ? (
-                <EmptyState emoji="??" title={t('av_none_t')} text={t('av_none_x')} />
+                <EmptyState emoji="📜" title={t('av_none_t')} text={t('av_none_x')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {filteredAudit.map((entry, i) => {
@@ -3305,7 +3310,7 @@ export default function AdminPage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{auditText(entry)}</p>
-                          <p className="truncate text-xs text-slate-500">{entry.shop_name || '-'} � {entry.admin_email}</p>
+                          <p className="truncate text-xs text-slate-500">{entry.shop_name || '-'} · {entry.admin_email}</p>
                         </div>
                         <p className="shrink-0 text-xs text-slate-400">{fmtDateTime(entry.created_at, lang)}</p>
                       </li>
@@ -3330,7 +3335,7 @@ export default function AdminPage() {
                 }
               >
                 {quickLinks.length === 0 ? (
-                  <EmptyState emoji="??" title={lang === 'sw' ? 'Hakuna links' : 'No links'} text={lang === 'sw' ? 'Ongeza link ya kwanza.' : 'Add your first link.'} />
+                  <EmptyState emoji="🔗" title={lang === 'sw' ? 'Hakuna links' : 'No links'} text={lang === 'sw' ? 'Ongeza link ya kwanza.' : 'Add your first link.'} />
                 ) : (
                   <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
                     {quickLinks.map((link, i) => (
@@ -3460,7 +3465,7 @@ export default function AdminPage() {
             <div className="odl-drawer-header flex items-start gap-3 border-b border-slate-100 p-5">
               <div className="min-w-0 flex-1">
                 <h2 id="drawer-title" className="truncate text-lg font-bold">{shopName(drawerShop)}</h2>
-                <p className="truncate text-xs text-slate-500">{drawerShop.owner_email || '-'} � {drawerShop.phone || '-'}</p>
+                <p className="truncate text-xs text-slate-500">{drawerShop.owner_email || '-'} · {drawerShop.phone || '-'}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <StatusBadge status={drawerShop.status} />
                   <HealthBadge health={drawerShop.health} t={t} />
@@ -3479,7 +3484,7 @@ export default function AdminPage() {
                 </div>
                 <div className="odl-drawer-stat">
                   <p>{t('d_plan')}</p>
-                  <strong>{drawerShop.plan} � {drawerShop.expiry.label}</strong>
+                  <strong>{drawerShop.plan} · {drawerShop.expiry.label}</strong>
                 </div>
               </div>
               <div className="odl-drawer-joined">
@@ -3521,7 +3526,7 @@ export default function AdminPage() {
                     {detail.notes.map((n) => (
                       <li key={n.id} className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
                         <p>{n.body}</p>
-                        <p className="mt-1 opacity-70">{fmtDateTime(n.created_at, lang)} � {n.author}</p>
+                        <p className="mt-1 opacity-70">{fmtDateTime(n.created_at, lang)} · {n.author}</p>
                       </li>
                     ))}
                   </ul>
@@ -3538,7 +3543,7 @@ export default function AdminPage() {
                       <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-xs">
                         <div className="min-w-0">
                           <p className="font-semibold">{fmtDateTime(p.paid_at, lang)}</p>
-                          <p className="truncate text-slate-400">{t(`pm_${p.method}`)}{p.reference ? ` � ${p.reference}` : ''}</p>
+                          <p className="truncate text-slate-400">{t(`pm_${p.method}`)}{p.reference ? ` · ${p.reference}` : ''}</p>
                         </div>
                         <p className="shrink-0 font-bold text-emerald-700">{fmtMoney(p.amount)}</p>
                       </li>
@@ -3657,7 +3662,6 @@ export default function AdminPage() {
     </div>
   )
 }
-
 
 
 

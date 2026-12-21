@@ -2,7 +2,7 @@ import { supabase } from '../../../../lib/supabase'
 import {
   errorResponse,
   getClientIp,
-  isUuid,
+  isOrderId,
   rateLimit,
 } from '../../../../lib/apiHelpers'
 
@@ -18,7 +18,7 @@ export async function GET(request) {
   const id = (searchParams.get('id') || '').trim()
   const phone = (searchParams.get('phone') || '').trim()
 
-  if (!isUuid(id)) return errorResponse('Invalid order.')
+  if (!isOrderId(id)) return errorResponse('Invalid order.')
   if (phone.replace(/\D/g, '').length < 9) return errorResponse('Enter the phone number used for this order.')
 
   const { data, error } = await supabase.rpc('get_order_status', {

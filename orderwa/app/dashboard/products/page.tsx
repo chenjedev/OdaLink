@@ -11,7 +11,7 @@ type Product = {
   name: string;
   price: number;
   category?: string | null;
-  stock?: number | null;
+  stock: number | null;
   image_url?: string | null;
 };
 
@@ -23,15 +23,37 @@ type Shop = {
 
 type Lang = "en" | "sw";
 
-export default function ProductPage() {
+type Props = {
+  initialProducts?: Product[];
+  initialShop?: Shop | null;
+  onProductsChanged?: (products: Product[]) => void;
+};
+
+async function fetchProducts(shopId: string): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, name, price, category, stock, image_url")
+    .eq("shop_id", shopId)
+    .or("is_active.is.null,is_active.eq.true")
+    .order("id");
+
+  if (error) console.error("Load products failed:", error.message);
+  return (data as Product[]) ?? [];
+}
+
+export default function ProductPage({
+  initialProducts,
+  initialShop,
+  onProductsChanged,
+}: Props) {
   const router = useRouter();
 
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
+  const [shop, setShop] = useState<Shop | null>(initialShop ?? null);
+  const [loading, setLoading] = useState(initialProducts === undefined);
   const [lang, setLang] = useState<Lang>("en");
   const [lowOnly, setLowOnly] = useState(false);
 
@@ -65,55 +87,58 @@ export default function ProductPage() {
     };
   }, []);
 
-  async function load() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-
-    // Get current user shop settings.
-    const { data: shopData, error: shopErr } = await supabase
-      .from("shops")
-      .select("id, name, slug")
-      .eq("owner_id", user.id)
-      .maybeSingle();
-
-    if (shopErr) console.error("Load shop failed:", shopErr.message);
-
-    setShop(shopData as Shop | null);
-
-    if (shopData) {
-      // Only active products: deleted ones are hidden.
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, price, category, stock, image_url")
-        .eq("shop_id", shopData.id)
-        .eq("is_active", true)
-        .order("id");
-
-      if (error) console.error("Load products failed:", error.message);
-
-      setProducts((data as Product[]) ?? []);
-    } else {
-      setProducts([]);
-    }
-
-    setLoading(false);
-  }
-
   useEffect(() => {
-    try {
-      setLowOnly(sessionStorage.getItem("odProductsFilter") === "low");
-    } catch {}
+    queueMicrotask(() => {
+      try {
+        setLowOnly(sessionStorage.getItem("odProductsFilter") === "low");
+      } catch {}
+    });
   }, []);
 
   useEffect(() => {
-    load();
-  }, [router]);
+    let cancelled = false;
+
+    async function load() {
+      if (initialShop !== undefined) return;
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      const { data: shopData, error: shopErr } = await supabase
+        .from("shops")
+        .select("id, name, slug")
+        .eq("owner_id", user.id)
+        .maybeSingle();
+
+      if (shopErr) console.error("Load shop failed:", shopErr.message);
+      if (cancelled) return;
+
+      setShop(shopData as Shop | null);
+
+      if (shopData) {
+        const next = await fetchProducts(shopData.id);
+        if (!cancelled) setProducts(next);
+      } else if (!cancelled) {
+        setProducts([]);
+      }
+
+      if (!cancelled) setLoading(false);
+    }
+
+    queueMicrotask(() => {
+      void load();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router, initialShop]);
 
   function closeForm() {
     setShowForm(false);
@@ -134,15 +159,8 @@ export default function ProductPage() {
   }
 
   return (
-    <div
-      className="products-page"
-      style={{
-        padding: "12px",
-        maxWidth: "100%",
-        boxSizing: "border-box",
-      }}
-    >
-      <div className="product-header" style={{ marginBottom: "16px" }}>
+    <div className="products-page">
+      <div className="product-header">
         <h2>{t("Products", "Bidhaa")}</h2>
 
         <div className="header-actions">
@@ -174,13 +192,13 @@ export default function ProductPage() {
       </div>
 
       {lowOnly && (
-        <p style={{marginBottom: "12px", color: "#b45309", fontSize: "13px"}}>
+        <p className="low-stock-note">
           {t("Showing products with 4 or fewer items left.", "Zinaonyeshwa bidhaa zilizobaki 4 au chache.")}
         </p>
       )}
 
       {!shop && (
-        <p style={{ color: "#dc2626" }}>
+        <p className="form-error">
           {t(
             "No store. Check console for error.",
             "Hakuna duka. Angalia console kwa maelezo ya hitilafu."
@@ -188,7 +206,7 @@ export default function ProductPage() {
         </p>
       )}
 
-      <div className="search-wrapper" style={{ marginBottom: "16px" }}>
+      <div className="search-wrapper">
         <i className="fa-solid fa-magnifying-glass search-icon"></i>
 
         <input
@@ -200,7 +218,6 @@ export default function ProductPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="search-input"
-          style={{ width: "100%", boxSizing: "border-box" }}
         />
       </div>
 
@@ -211,140 +228,59 @@ export default function ProductPage() {
           shopId={shop.id}
           product={editing}
           onClose={closeForm}
-          onAdded={() => {
+          onAdded={async () => {
             closeForm();
-            load();
+            if (initialProducts !== undefined) {
+              const next = await fetchProducts(shop.id);
+              setProducts(next);
+              onProductsChanged?.(next);
+            } else if (shop) {
+              const next = await fetchProducts(shop.id);
+              setProducts(next);
+            }
           }}
         />
       )}
 
-      <div style={{ width: "100%", overflowX: "hidden" }}>
-        <table
-          className="products-table"
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            tableLayout: "fixed",
-            border: "none",
-          }}
-        >
+      <div className="products-table-wrap">
+        <table className="products-table">
           <thead></thead>
 
           <tbody>
             {filtered.map((p) => (
               <tr
                 key={p.id}
+                className="product-row"
                 onClick={() => setEditing(p)}
-                style={{
-                  borderBottom: "1px solid #f3f4f6",
-                  padding: "15px",
-                  cursor: "pointer",
-                }}
               >
-                {/* Column 1: Image */}
-                <td
-                  style={{
-                    width: "50px",
-                    padding: "10px 4px",
-                    verticalAlign: "middle",
-                  }}
-                >
+                <td className="product-image-cell">
                   {p.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
+                      className="product-image"
                       src={p.image_url}
                       alt={p.name}
                       width={44}
                       height={44}
-                      style={{
-                        objectFit: "cover",
-                        borderRadius: 6,
-                        display: "block",
-                        width: "44px",
-                        height: "44px",
-                        backgroundColor: "#f9fafb",
-                      }}
                     />
                   ) : (
-                    <div
-                      style={{
-                        width: "44px",
-                        height: "44px",
-                        borderRadius: 6,
-                        backgroundColor: "#f3f4f6",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "#9ca3af",
-                        fontSize: "11px",
-                      }}
-                    >
-                      —
-                    </div>
+                    <div className="product-image-placeholder">—</div>
                   )}
                 </td>
 
-                {/* Column 2: Name and category */}
-                <td
-                  style={{
-                    padding: "10px 8px",
-                    verticalAlign: "middle",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "14px",
-                      fontWeight: "600",
-                      color: "#111827",
-                      display: "block",
-                      lineHeight: "1.3",
-                    }}
-                  >
-                    {p.name}
-                  </span>
-
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      color: "#6b7280",
-                      display: "block",
-                      marginTop: "2px",
-                    }}
-                  >
-                    {p.category ?? "—"}
-                  </span>
+                <td className="product-name-cell">
+                  <span className="product-name">{p.name}</span>
+                  <span className="product-category">{p.category ?? "—"}</span>
                 </td>
 
-                {/* Column 3: Price and stock */}
-                <td
-                  style={{
-                    width: "110px",
-                    padding: "10px 4px",
-                    textAlign: "right",
-                    verticalAlign: "middle",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "14px",
-                      fontWeight: "600",
-                      color: "#059669",
-                      display: "block",
-                      lineHeight: "1.3",
-                    }}
-                  >
+                <td className="product-price-cell">
+                  <span className="product-price">
                     {Number(p.price).toLocaleString()} TZS
                   </span>
-
                   <span
-                    style={{
-                      fontSize: "12px",
-                      color: p.stock && p.stock > 0 ? "#4b5563" : "#dc2626",
-                      display: "block",
-                      marginTop: "2px",
-                    }}
+                    className={`product-stock ${
+                      p.stock && p.stock > 0 ? "is-in" : "is-out"
+                    }`}
                   >
                     {p.stock ?? 0} {t("left", "zimebaki")}
                   </span>
@@ -354,31 +290,16 @@ export default function ProductPage() {
 
             {filtered.length === 0 && (
               <tr>
-                <td
-                  className="no-prod"
-                  colSpan={3}
-                  style={{
-                    padding: "20px",
-                    textAlign: "center",
-                    color: "#6b7280",
-                    fontSize: "14px",
-                  }}
-                >
-                  {t("No product found", "Hakuna bidhaa iliyopatikana")}
+                <td className="no-prod" colSpan={3}>
+                  {products.length === 0
+                    ? t("No products yet.", "Bado hakuna bidhaa.")
+                    : t("No product found", "Hakuna bidhaa iliyopatikana")}
                 </td>
               </tr>
             )}
 
             <tr>
-              <td
-                colSpan={3}
-                style={{
-                  padding: "12px 4px",
-                  fontSize: "13px",
-                  fontWeight: "600",
-                  color: "#374151",
-                }}
-              >
+              <td className="product-total" colSpan={3}>
                 {t("Total", "Jumla")} {filtered.length}
               </td>
             </tr>

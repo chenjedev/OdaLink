@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+﻿import { NextResponse } from 'next/server'
 import { adminDb, requireAdmin } from '../../../../../../lib/adminAuth'
 import {
   errorResponse,
@@ -69,5 +69,4 @@ export async function POST(request, context) {
 
   return Response.json(data)
 }
-
 

@@ -48,6 +48,19 @@ const getCachedProducts = unstable_cache(getProducts, ['storefront-products'], {
   tags: ['storefront-products'],
 })
 
+async function getAcceptsOrders(shopId) {
+  const { data, error } = await supabase.rpc('shop_accepts_orders', {
+    p_shop: shopId,
+  })
+
+  if (error) {
+    console.error('shop_accepts_orders failed:', error.message)
+    return true
+  }
+
+  return data === true
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const shop = await getCachedShop(slug)
@@ -73,7 +86,10 @@ export default async function ShopStorePage({ params }) {
 
   if (!shop || shop.is_active === false) notFound()
 
-  const { products, productsError } = await getCachedProducts(shop.id)
+  const [{ products, productsError }, acceptsOrders] = await Promise.all([
+    getCachedProducts(shop.id),
+    getAcceptsOrders(shop.id),
+  ])
 
   return (
     <ProductList
@@ -83,6 +99,7 @@ export default async function ShopStorePage({ params }) {
       shopId={shop.id}
       shopName={shop.name}
       shopPhone={shop.phone}
+      acceptsOrders={acceptsOrders}
     />
   )
 }

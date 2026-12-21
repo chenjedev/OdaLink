@@ -1,4 +1,4 @@
-create table if not exists public.shop_payment_methods (
+﻿create table if not exists public.shop_payment_methods (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops(id) on delete cascade,
   method text not null check (method in ('mpesa', 'airtel_money', 'tigopesa', 'halopesa', 'selcom', 'bank')),
@@ -84,4 +84,3 @@ grant select on table public.shop_payment_methods to anon, authenticated, servic
 grant insert, update, delete on table public.shop_payment_methods to authenticated, service_role;
 
 notify pgrst, 'reload schema';
-

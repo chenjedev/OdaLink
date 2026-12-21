@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { SiteHeader, SiteFooter } from "../components/SiteLayout";
+import { supabase } from "@/lib/supabase";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -27,6 +30,29 @@ function WhatsAppIcon({ size = 16 }: { size?: number }) {
       <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
     </svg>
   );
+}
+
+function priceFromRpc(data: unknown): number | null {
+  if (typeof data === "number") return Number.isFinite(data) ? data : null;
+  if (typeof data === "string") {
+    const value = Number(data);
+    return Number.isFinite(value) ? value : null;
+  }
+  if (Array.isArray(data)) return data.length > 0 ? priceFromRpc(data[0]) : null;
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    for (const key of ["price", "public_price", "amount", "value"]) {
+      if (key in record) {
+        const value = priceFromRpc(record[key]);
+        if (value !== null) return value;
+      }
+    }
+  }
+  return null;
+}
+
+function formatTzs(value: number) {
+  return `TZS ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value)}`;
 }
 
 const features = [
@@ -219,9 +245,9 @@ function HeroSection() {
           </p>
 
           <div className="hero-actions">
-            <a className="button-primary" href="/signup">
+            <Link className="button-primary" href="/signup">
               Start for free <ArrowRight aria-hidden="true" size={17} />
-            </a>
+            </Link>
 
             <a className="button-secondary" href="#how-it-works">
               See how it works <ArrowDownIcon />
@@ -287,6 +313,116 @@ function FeaturesSection() {
             </article>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+function PricingSection() {
+  const [price, setPrice] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const timer = window.setTimeout(() => {
+      async function loadPrice() {
+        const { data, error } = await supabase.rpc("public_price");
+        if (!active) return;
+
+        const monthlyPrice = priceFromRpc(data);
+        if (error || monthlyPrice === null) {
+          setFailed(true);
+          setLoading(false);
+          return;
+        }
+
+        setPrice(monthlyPrice);
+        setLoading(false);
+      }
+
+      void loadPrice();
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const monthlyLabel =
+    loading
+      ? "Loading..."
+      : failed || price === null
+        ? "Price temporarily unavailable"
+        : formatTzs(price);
+
+  return (
+    <section
+      className="content-section pricing-section"
+      id="pricing"
+      aria-labelledby="pricing-title"
+    >
+      <div className="section-intro">
+        <p className="section-kicker">PRICING</p>
+
+        <h2 id="pricing-title">
+          Start free, upgrade <span>when you are ready.</span>
+        </h2>
+
+        <p className="section-description">
+          Every plan gives you the full OdaLink storefront and order dashboard.
+        </p>
+      </div>
+
+      <div className="pricing-grid">
+        <article className="pricing-card">
+          <span className="feature-icon" aria-hidden="true">
+            <Clock3 size={21} strokeWidth={1.8} />
+          </span>
+
+          <p className="feature-label">FREE TRIAL</p>
+          <h3>Free trial</h3>
+          <p className="pricing-price">Free</p>
+          <p className="pricing-description">Try OdaLink before you commit.</p>
+
+          <ul className="pricing-list">
+            <li><Check size={15} aria-hidden="true" /> 30 days</li>
+            {features.map((feature) => (
+              <li key={feature.title}>
+                <Check size={15} aria-hidden="true" /> {feature.title}
+              </li>
+            ))}
+          </ul>
+
+          <Link className="button-primary pricing-button" href="/signup">
+            Start for free <ArrowRight aria-hidden="true" size={17} />
+          </Link>
+        </article>
+
+        <article className="pricing-card pricing-card-highlight">
+          <span className="feature-icon" aria-hidden="true">
+            <Store size={21} strokeWidth={1.8} />
+          </span>
+
+          <p className="feature-label">MONTHLY</p>
+          <h3>Monthly</h3>
+          <p className="pricing-price" aria-live="polite">{monthlyLabel}</p>
+          <p className="pricing-description">Keep your store running every month.</p>
+
+          <ul className="pricing-list">
+            {features.map((feature) => (
+              <li key={feature.title}>
+                <Check size={15} aria-hidden="true" /> {feature.title}
+              </li>
+            ))}
+          </ul>
+
+          <Link className="button-primary pricing-button" href="/signup">
+            Get started <ArrowRight aria-hidden="true" size={17} />
+          </Link>
+        </article>
       </div>
     </section>
   );
@@ -430,9 +566,9 @@ function ClosingCta() {
       </div>
 
       <div className="closing-actions">
-        <a className="closing-button" href="/signup">
+        <Link className="closing-button" href="/signup">
           Start for free <ArrowUpRight aria-hidden="true" size={17} />
-        </a>
+        </Link>
 
         <a
           className="closing-contact"
@@ -458,6 +594,7 @@ export default function OdaLinkLanding() {
         </div>
 
         <FeaturesSection />
+        <PricingSection />
         <HowItWorksSection />
         <AboutSection />
         <ClosingCta />

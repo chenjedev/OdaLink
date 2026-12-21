@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+﻿import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../lib/adminAuth'
 
@@ -95,7 +95,6 @@ export async function GET(request) {
     funnel,
   })
 }
-
 
 
 

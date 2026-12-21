@@ -6,6 +6,7 @@ import OrdersPanel, {
   type Order,
   niceName,
 } from "../components/dashboard/OrdersPanel";
+import SubscriptionPanel from "../components/dashboard/SubscriptionPanel";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import {
   ArrowUpRight,
   ClipboardList,
   CircleDollarSign,
+  CreditCard,
   LayoutDashboard,
   Package,
   ShoppingBag,
@@ -47,6 +49,7 @@ type DashboardTab =
   | "overview"
   | "orders"
   | "products"
+  | "subscription"
   | "settings";
 
 function sumTotals(list: OrderRow[]) {
@@ -64,249 +67,6 @@ function formatNumber(amount: number) {
   return new Intl.NumberFormat("en-US").format(amount);
 }
 
-const layoutFix = `
-.oda-dashboard,
-.oda-dashboard * { box-sizing: border-box; }
-
-.oda-dashboard {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-.oda-dashboard .dashboard-content,
-.oda-dashboard .dashboard-panel,
-.oda-dashboard .dashboard-panel-stack {
-  min-width: 0;
-  max-width: 100%;
-}
-
-/* Tabs: one row, swipe sideways so every tab is always reachable */
-.oda-dashboard .dashboard-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.oda-dashboard .dashboard-tabs::-webkit-scrollbar { display: none; }
-.oda-dashboard .dashboard-tab { flex: none; white-space: nowrap; }
-
-/* Tabs locked until the shop details are filled in */
-.oda-dashboard .dashboard-tab.is-locked { opacity: 0.45; }
-
-/* Products page brings its own margins and a padded table (products.css).
-   Inside the dashboard panel, remove them so nothing is squeezed. */
-.oda-dashboard .products-page {
-  margin: 0 !important;
-  padding: 0 !important;
-  max-width: 100% !important;
-}
-.oda-dashboard .products-table {
-  padding: 0 !important;
-  border-radius: 16px;
-  box-shadow: none;
-}
-.oda-dashboard .product-header { gap: 12px; }
-.oda-dashboard img { max-width: 100%; }
-
-/* View Storefront: no background, accent color text */
-.oda-dashboard .dashboard-storefront-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 4px;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  color: var(--brand, #0d9488) !important;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.oda-dashboard .dashboard-storefront-link:hover { opacity: 0.8; }
-
-/* ---------- Overview ---------- */
-.oda-dashboard .ov-wrap { padding-bottom: 96px; }
-
-.oda-dashboard .ov-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.oda-dashboard .ov-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: none;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-}
-.oda-dashboard button.ov-stat {
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.oda-dashboard .ov-stat.is-alert {
-  background: #fffbeb;
-  border-color: #fde68a;
-}
-.oda-dashboard .ov-icon {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #e6f4f1;
-  color: #0f766e;
-}
-.oda-dashboard .ov-stat.is-alert .ov-icon {
-  background: #fef3c7;
-  color: #b45309;
-}
-.oda-dashboard .ov-label {
-  margin-top: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #64748b;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.oda-dashboard .ov-value {
-  font-size: clamp(22px, 6.6vw, 28px);
-  line-height: 1.15;
-  font-weight: 800;
-  color: #0f172a;
-  white-space: nowrap;
-}
-.oda-dashboard .ov-note {
-  font-size: 13px;
-  color: #64748b;
-  overflow-wrap: anywhere;
-}
-
-.oda-dashboard .ov-card {
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  background: #fff;
-  overflow: hidden;
-}
-.oda-dashboard .ov-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-}
-.oda-dashboard .ov-card-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: #0f172a;
-}
-.oda-dashboard .ov-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: #0f766e;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.oda-dashboard .ov-row {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 12px 16px 14px;
-  border: 0;
-  border-top: 1px solid #eef2f6;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  text-align: left;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.oda-dashboard .ov-row-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #0f172a;
-  overflow-wrap: anywhere;
-}
-.oda-dashboard .ov-row-title span {
-  margin-right: 6px;
-  color: #64748b;
-  font-weight: 500;
-}
-.oda-dashboard .ov-row-sub {
-  margin-top: 2px;
-  font-size: 14px;
-  color: #64748b;
-}
-.oda-dashboard .ov-badge {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.oda-dashboard .dashboard-panel-stack {
-  max-width: 640px;
-}
-
-@media (min-width: 900px) {
-  .oda-dashboard .ov-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* Container moja: header, tabs na content zinaanzia mstari mmoja */
-.oda-dashboard .dashboard-topbar-inner,
-.oda-dashboard .dashboard-tabs,
-.oda-dashboard .dashboard-content {
-  width: 100%;
-  max-width: 1024px !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  padding-left: 16px !important;
-  padding-right: 16px !important;
-}
-
-.oda-dashboard .ov-badge-pending { background: #fef3c7; color: #b45309; }
-.oda-dashboard .ov-badge-confirmed { background: #dbeafe; color: #1d4ed8; }
-.oda-dashboard .ov-badge-delivered { background: #dcfce7; color: #15803d; }
-.oda-dashboard .ov-badge-cancelled { background: #fee2e2; color: #b91c1c; }
-.oda-dashboard .ov-empty {
-  margin: 0;
-  padding: 20px 16px;
-  border-top: 1px solid #eef2f6;
-  color: #64748b;
-  font-size: 15px;
-}
-`;
-
 const dashboardTabs: {
   id: DashboardTab;
   label: string;
@@ -315,6 +75,7 @@ const dashboardTabs: {
   { id: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
   { id: "orders", label: "Orders", icon: <ClipboardList size={16} /> },
   { id: "products", label: "Products", icon: <Package size={16} /> },
+  { id: "subscription", label: "Subscription", icon: <CreditCard size={16} /> },
   { id: "settings", label: "Settings", icon: <SettingsIcon size={16} /> },
 ];
 
@@ -366,7 +127,9 @@ export default function DashboardPage() {
   const [ordersFilter, setOrdersFilter] = useState("all");
   const [ordersDate, setOrdersDate] = useState("");
   const [productsFilter, setProductsFilter] = useState<"all" | "low">("all");
+  const [ordersQuery, setOrdersQuery] = useState("");
   const [notice, setNotice] = useState("");
+  const [paidUntil, setPaidUntil] = useState<string | null>(null);
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -380,6 +143,37 @@ export default function DashboardPage() {
   // as soon as setShop() receives the saved details.
   const needsSetup =
     !!shop && (!shop.name?.trim() || !shop.phone?.trim());
+
+  useEffect(() => {
+    function applyUrlState() {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab");
+
+      if (
+        tab === "overview" ||
+        tab === "orders" ||
+        tab === "products" ||
+        tab === "subscription" ||
+        tab === "settings"
+      ) {
+        setActiveTab(tab);
+      }
+
+      const q = params.get("q") ?? "";
+      if (tab === "orders" && q) {
+        setOrdersFilter("all");
+        setOrdersDate("");
+      }
+      setOrdersQuery(q);
+    }
+
+    applyUrlState();
+    window.addEventListener("popstate", applyUrlState);
+
+    return () => {
+      window.removeEventListener("popstate", applyUrlState);
+    };
+  }, []);
 
   useEffect(() => {
     function syncLanguage(event?: Event) {
@@ -410,6 +204,22 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let mounted = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    async function loadOrders(shopId: string) {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("shop_id", shopId)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error(error.message);
+        return;
+      }
+
+      if (mounted) setOrders((data as OrderRow[]) ?? []);
+    }
 
     async function load() {
       try {
@@ -445,20 +255,21 @@ export default function DashboardPage() {
         }
 
         if (shopData) {
-          const [productsResult, ordersResult] = await Promise.all([
+          const [productsResult, subResult] = await Promise.all([
             supabase
               .from("products")
               .select("*")
               .eq("shop_id", shopData.id)
               .or("is_active.is.null,is_active.eq.true")
               .order("id"),
-
             supabase
-              .from("orders")
-              .select("*")
+              .from("subscriptions")
+              .select("paid_until")
               .eq("shop_id", shopData.id)
-              .order("created_at", { ascending: false }),
+              .maybeSingle(),
           ]);
+
+          await loadOrders(shopData.id);
 
           if (!mounted) return;
 
@@ -468,11 +279,27 @@ export default function DashboardPage() {
             setProducts((productsResult.data as Product[]) ?? []);
           }
 
-          if (ordersResult.error) {
-            console.error(ordersResult.error.message);
+          if (subResult.error) {
+            console.error(subResult.error.message);
           } else {
-            setOrders((ordersResult.data as OrderRow[]) ?? []);
+            setPaidUntil((subResult.data as { paid_until: string | null } | null)?.paid_until ?? null);
           }
+
+          channel = supabase
+            .channel(`dashboard-orders-${shopData.id}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "orders",
+                filter: `shop_id=eq.${shopData.id}`,
+              },
+              () => {
+                void loadOrders(shopData.id);
+              }
+            )
+            .subscribe();
         }
       } catch (error) {
         console.error("Dashboard loading failed:", error);
@@ -491,6 +318,7 @@ export default function DashboardPage() {
 
     return () => {
       mounted = false;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [router]);
 
@@ -523,13 +351,39 @@ export default function DashboardPage() {
     (product) => (product.stock ?? 0) <= 4
   ).length;
 
+  const subscriptionDaysLeft = paidUntil
+    ? Math.ceil((new Date(paidUntil).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+  const showSubscriptionBanner =
+    !needsSetup && (subscriptionDaysLeft === null || subscriptionDaysLeft <= 5);
+
   // Today as YYYY-MM-DD in the phone's local time
   const todayStr = new Date().toLocaleDateString("en-CA");
 
-  function openOrders(status = "all", date = "") {
+  function setDashboardTab(
+    tab: DashboardTab,
+    params?: { status?: string; date?: string; q?: string }
+  ) {
+    setActiveTab(tab);
+
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    url.searchParams.delete("q");
+
+    if (tab === "orders" && params?.q) {
+      url.searchParams.set("q", params.q);
+    }
+
+    router.replace(`${url.pathname}${url.search}`, {
+      scroll: false,
+    });
+  }
+
+  function openOrders(status = "all", date = "", q = "") {
     setOrdersFilter(status);
     setOrdersDate(date);
-    setActiveTab("orders");
+    setOrdersQuery(q);
+    setDashboardTab("orders", { status, date, q });
   }
 
   // Next.js pages cannot take custom props, so the filter is handed over
@@ -545,7 +399,7 @@ export default function DashboardPage() {
   function openProducts(filter: "all" | "low" = "all") {
     rememberProductsFilter(filter);
     setProductsFilter(filter);
-    setActiveTab("products");
+    setDashboardTab("products");
   }
 
   function statusText(status: string) {
@@ -643,6 +497,10 @@ export default function DashboardPage() {
       "Manage products, photos and stock.",
       "Dhibiti bidhaa, picha na stoo."
     ),
+    subscription: t(
+      "Manage your subscription and payments.",
+      "Dhibiti usajili na malipo yako."
+    ),
     settings: t(
       "Manage shop details and payment methods.",
       "Dhibiti taarifa za duka na njia za malipo."
@@ -651,8 +509,6 @@ export default function DashboardPage() {
 
   return (
     <div className="oda-dashboard">
-      <style>{layoutFix}</style>
-
       <header className="dashboard-topbar">
         <div className="dashboard-topbar-inner">
           <Link href="/" className="dashboard-brand">
@@ -706,9 +562,10 @@ export default function DashboardPage() {
                   if (locked) return;
                   setOrdersFilter("all");
                   setOrdersDate("");
+                  setOrdersQuery("");
                   rememberProductsFilter("all");
                   setProductsFilter("all");
-                  setActiveTab(tab.id);
+                  setDashboardTab(tab.id);
                 }}
               >
                 {tab.icon}
@@ -736,6 +593,30 @@ export default function DashboardPage() {
               "Karibu! Weka jina la duka na namba ya WhatsApp hapo chini ili kuanza."
             )}
           </p>
+        )}
+
+        {showSubscriptionBanner && (
+          <div className="dashboard-live-message" role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <span>
+              {subscriptionDaysLeft === null
+                ? t("Your shop has no active subscription.", "Duka lako halina usajili unaoendelea.")
+                : subscriptionDaysLeft < 0
+                  ? t("Your subscription has expired.", "Usajili wako umeisha.")
+                  : subscriptionDaysLeft === 0
+                    ? t("Your subscription expires today.", "Usajili wako unaisha leo.")
+                    : t(
+                        `Your subscription expires in ${subscriptionDaysLeft} day${subscriptionDaysLeft === 1 ? "" : "s"}.`,
+                        `Usajili wako unaisha ndani ya siku ${subscriptionDaysLeft}.`
+                      )}
+            </span>
+            <Link
+              href="/dashboard/subscription"
+              className="dashboard-primary-button"
+              style={{ padding: "8px 14px", fontSize: 13, textDecoration: "none" }}
+            >
+              {t("Pay now", "Lipa sasa")}
+            </Link>
+          </div>
         )}
 
         {notice && (
@@ -813,7 +694,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   className="ov-link"
-                  onClick={() => openOrders("all")}
+                  onClick={() => openOrders()}
                 >
                   {t("View all", "Angalia zote")} <ArrowUpRight size={14} />
                 </button>
@@ -824,7 +705,9 @@ export default function DashboardPage() {
                   key={order.id}
                   type="button"
                   className="ov-row"
-                  onClick={() => openOrders("all")}
+                  onClick={() =>
+                    openOrders("all", "", String(order.id))
+                  }
                 >
                   <div className="ov-row-title">
                     <span>#{order.id}</span>
@@ -852,13 +735,13 @@ export default function DashboardPage() {
         )}
 
         {activeTab === "orders" && shop && (
-          <div style={{ paddingBottom: 96 }}>
+          <div className="orders-wrap">
             <OrdersPanel
-              key={`${ordersFilter}-${ordersDate}`}
               orders={orders}
               lang={lang}
               initialStatus={ordersFilter}
               initialDate={ordersDate}
+              initialQuery={ordersQuery}
               onStatusChanged={(id, status) =>
                 setOrders((prev) =>
                   prev.map((o) => (o.id === id ? { ...o, status } : o))
@@ -870,8 +753,17 @@ export default function DashboardPage() {
 
         {activeTab === "products" && shop && (
           <section className="dashboard-panel">
-            <ProductPage key={productsFilter} />
+            <ProductPage
+              key={productsFilter}
+              initialProducts={products}
+              initialShop={shop}
+              onProductsChanged={setProducts}
+            />
           </section>
+        )}
+
+        {activeTab === "subscription" && shop && (
+          <SubscriptionPanel shopId={shop.id} shopName={shop.name || ""} />
         )}
 
         {activeTab === "settings" && shop && (
@@ -883,17 +775,17 @@ export default function DashboardPage() {
                   {t("YOUR SHOP LINK", "LINK YA DUKA LAKO")}
                 </p>
 
-                <div className="flex flex-col gap-3">
+                <div className="settings-shop-link">
                   <a
                     href={shopUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="break-all font-semibold text-teal-700 underline"
+                    className="shop-link-value"
                   >
                     {shopUrl}
                   </a>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="shop-link-actions">
                     <button
                       type="button"
                       className="dashboard-primary-button"
