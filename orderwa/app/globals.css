@@ -1093,6 +1093,93 @@ body {
   color: var(--oda-green);
 }
 
+.pricing-section {
+  padding-top: 88px;
+  padding-bottom: 96px;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.pricing-card {
+  display: flex;
+  min-height: 340px;
+  flex-direction: column;
+  padding: 28px;
+  border: 1px solid var(--oda-line);
+  border-radius: 22px;
+  background: var(--oda-surface);
+  box-shadow: 0 8px 30px rgb(18 46 31 / 3%);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.pricing-card:hover {
+  transform: translateY(-4px);
+  border-color: rgb(8 127 118 / 35%);
+  box-shadow: var(--oda-shadow);
+}
+
+.pricing-card-highlight {
+  border-color: rgb(8 127 118 / 35%);
+  background: linear-gradient(160deg, var(--oda-surface) 55%, var(--oda-green-wash));
+}
+
+.pricing-card h3 {
+  margin: 9px 0 0;
+  color: var(--oda-ink);
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+
+.pricing-price {
+  min-height: 36px;
+  margin: 18px 0 0;
+  color: var(--oda-ink);
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
+.pricing-description {
+  margin: 10px 0 0;
+  color: var(--oda-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.pricing-list {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 24px;
+  padding: 0;
+  list-style: none;
+  color: var(--oda-ink);
+  font-size: 14px;
+}
+
+.pricing-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.pricing-list svg {
+  color: #0f766e;
+}
+
+.pricing-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: auto;
+}
+
 .how-section {
   padding: 86px 0 92px;
   background: var(--oda-surface-soft);
@@ -1634,6 +1721,11 @@ body {
     padding-bottom: 72px;
   }
 
+  .pricing-section {
+    padding-top: 70px;
+    padding-bottom: 72px;
+  }
+
   .section-intro {
     margin-bottom: 28px;
     text-align: left;
@@ -1651,9 +1743,15 @@ body {
   }
 
   .feature-grid,
-  .steps-grid {
+  .steps-grid,
+  .pricing-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+
+  .pricing-card {
+    min-height: 0;
+    padding: 22px;
   }
 
   .feature-card {

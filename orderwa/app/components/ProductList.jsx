@@ -89,7 +89,7 @@ function toWhatsAppNumber(phone) {
   return digits;
 }
 
-function ProductList({ products = [], productsError = null, shopSlug, shopId, shopName, shopPhone }) {
+function ProductList({ products = [], productsError = null, shopSlug, shopId, shopName, shopPhone, acceptsOrders = true }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("featured");
@@ -363,6 +363,16 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
       </header>
 
       <main className="store-main">
+        {!acceptsOrders && (
+          <div className="store-alert" role="status">
+            <span>{ICONS.alert}</span>
+            <div>
+              <strong>{t("This store is not taking orders right now.", "Duka hili halipokei oda kwa sasa.")}</strong>
+              <p>{t("You can still browse products.", "Bado unaweza kutazama bidhaa.")}</p>
+            </div>
+          </div>
+        )}
+
         {productsError && (
           <div className="store-alert" role="alert">
             <span>{ICONS.alert}</span>
@@ -465,9 +475,11 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
                       type="button"
                       className="add-btn"
                       onClick={() => handleAddToCart(product)}
-                      disabled={soldOut || atMax}
+                      disabled={!acceptsOrders || soldOut || atMax}
                     >
-                      {soldOut
+                      {!acceptsOrders
+                        ? t("Orders unavailable", "Oda hazipokelewi")
+                        : soldOut
                         ? t("Out of stock", "Bidhaa imeisha")
                         : atMax
                         ? t("Max in cart", "Umefikia kiwango cha juu")
@@ -633,6 +645,7 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
                       shopPhone={shopPhone}
                       shopSlug={shopSlug}
                       lang={lang}
+                      acceptsOrders={acceptsOrders}
                     />
                   </div>
                 </>

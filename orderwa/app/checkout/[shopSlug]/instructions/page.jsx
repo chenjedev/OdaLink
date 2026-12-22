@@ -111,6 +111,7 @@ export default function InstructionsPage() {
   const [success, setSuccess] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [orderId, setOrderId] = useState(null);
+  const [acceptsOrders, setAcceptsOrders] = useState(true);
 
   const t = (en, sw) => (checkout?.lang === "sw" ? sw : en);
 
@@ -161,6 +162,14 @@ export default function InstructionsPage() {
 
         if (paymentError) throw paymentError;
         if (!active) return;
+
+        const { data: acceptsData, error: acceptsError } = await supabase.rpc("shop_accepts_orders", { p_shop: data.shopId });
+        if (acceptsError) {
+          console.error("shop_accepts_orders failed:", acceptsError.message);
+          if (active) setAcceptsOrders(true);
+        } else if (active) {
+          setAcceptsOrders(acceptsData === true);
+        }
 
         if (!method) {
           setError("Payment method not available. Please choose another.");
@@ -219,6 +228,16 @@ export default function InstructionsPage() {
 
     setError("");
 
+    if (!acceptsOrders) {
+      setError(
+        t(
+          "This store is not taking orders right now.",
+          "Duka hili halipokei oda kwa sasa."
+        )
+      );
+      return;
+    }
+
     if (!sellerNumber) {
       setError(
         t(
@@ -262,11 +281,13 @@ export default function InstructionsPage() {
       );
 
       const sms = confirmation.trim();
+      const orderManageUrl = `${window.location.origin}/dashboard?tab=orders&q=${encodeURIComponent(order.order_id)}`;
 
       const message = [
         `Habari ${checkout.shopName || ""}, nimelipa kupitia ${paymentLabel}.`,
         "",
         `Oda ID: ${order.order_id}`,
+        `Simamia oda hii hapa: ${orderManageUrl}`,
         `Jina: ${checkout.name.trim()}`,
         `Simu ya mteja: ${checkout.phone.trim()}`,
         "",
@@ -306,7 +327,10 @@ export default function InstructionsPage() {
       if (whatsappWindow) whatsappWindow.close();
 
       setError(
-        err?.message?.includes("Not enough stock") ||
+        err?.message?.includes("Checkout database setup") ||
+          err?.message?.includes("Payment database setup")
+          ? err.message
+          : err?.message?.includes("Not enough stock") ||
           err?.message?.includes("Product not available") ||
           err?.message?.includes("Invalid quantity")
           ? err.message
@@ -513,6 +537,12 @@ export default function InstructionsPage() {
         )}
 
         {/* Actions: in the page, never hidden behind a fixed bar */}
+        {!acceptsOrders && (
+          <p role="status" style={{ color: "#b45309", marginTop: 10 }}>
+            {t("This store is not taking orders right now.", "Duka hili halipokei oda kwa sasa.")}
+          </p>
+        )}
+
         {error && (
           <p role="alert" style={styles.error}>
             {error}
@@ -522,10 +552,10 @@ export default function InstructionsPage() {
         <button
           type="button"
           onClick={handleIHavePaid}
-          disabled={sending}
+          disabled={sending || !acceptsOrders}
           style={{
             ...styles.primaryButton,
-            opacity: sending ? 0.65 : 1,
+            opacity: sending || !acceptsOrders ? 0.65 : 1,
           }}
         >
           {sending

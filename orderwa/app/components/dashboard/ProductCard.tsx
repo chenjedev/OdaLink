@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 export default function ProductCard({name, category,  price, stock} : {name:string; category:string; price:number;  stock:number; }) {
     return(
         <div className="product-card">

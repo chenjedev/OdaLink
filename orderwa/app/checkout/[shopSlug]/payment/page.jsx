@@ -35,6 +35,7 @@ export default function PaymentPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [orderId, setOrderId] = useState(null);
+  const [acceptsOrders, setAcceptsOrders] = useState(true);
 
   // Load the checkout data saved by CheckoutForm, then the seller's payment methods.
   useEffect(() => {
@@ -70,17 +71,26 @@ export default function PaymentPage() {
           setCheckout(ensureIdempotencyKey({ ...checkoutData, cartTotal: verified.total }));
         }
 
-        const { data, error: paymentError } = await supabase
-          .from("shop_payment_methods")
-          .select("id, shop_id, method, account_name, account_number, bank_name")
-          .eq("shop_id", checkoutData.shopId)
-          .eq("is_enabled", true)
-          .order("created_at", { ascending: true });
+        const [methodsRes, acceptsRes] = await Promise.all([
+          supabase
+            .from("shop_payment_methods")
+            .select("id, shop_id, method, account_name, account_number, bank_name")
+            .eq("shop_id", checkoutData.shopId)
+            .eq("is_enabled", true)
+            .order("created_at", { ascending: true }),
+          supabase.rpc("shop_accepts_orders", { p_shop: checkoutData.shopId }),
+        ]);
 
-        if (paymentError) throw paymentError;
+        if (methodsRes.error) throw methodsRes.error;
         if (!active) return;
 
-        setPaymentMethods(data || []);
+        setPaymentMethods(methodsRes.data || []);
+        if (acceptsRes.error) {
+          console.error("shop_accepts_orders failed:", acceptsRes.error.message);
+          setAcceptsOrders(true);
+        } else {
+          setAcceptsOrders(acceptsRes.data === true);
+        }
       } catch (err) {
         console.error("Payment methods error:", err);
         if (active) {
@@ -100,7 +110,7 @@ export default function PaymentPage() {
 
   // Tapping a method saves the choice and opens the instructions screen.
   function choosePayment(item) {
-    if (!checkout) return;
+    if (!checkout || !acceptsOrders) return;
 
     sessionStorage.setItem(
       "odLinkCheckout",
@@ -113,6 +123,10 @@ export default function PaymentPage() {
   // Used only when the seller has no payment methods set up.
   async function submitOrderWithoutPayment() {
     if (submitting || !checkout) return;
+    if (!acceptsOrders) {
+      setError("This store is not taking orders right now.");
+      return;
+    }
 
     setSubmitting(true);
     setError("");
@@ -234,6 +248,15 @@ export default function PaymentPage() {
           </strong>
         </div>
 
+        {!acceptsOrders && (
+          <div style={styles.infoBox}>
+            <h2 style={styles.infoTitle}>Store not taking orders</h2>
+            <p style={styles.detail}>
+              This store is not taking orders right now. Please try again later.
+            </p>
+          </div>
+        )}
+
         {paymentMethods.length === 0 ? (
           <>
             <div style={styles.infoBox}>
@@ -253,10 +276,10 @@ export default function PaymentPage() {
             <button
               type="button"
               onClick={submitOrderWithoutPayment}
-              disabled={submitting}
+              disabled={!acceptsOrders || submitting}
               style={{
                 ...styles.primaryButton,
-                opacity: submitting ? 0.65 : 1,
+                opacity: !acceptsOrders || submitting ? 0.65 : 1,
               }}
             >
               {submitting ? "Submitting order..." : "Submit order"}
@@ -278,7 +301,8 @@ export default function PaymentPage() {
                     key={item.id}
                     type="button"
                     onClick={() => choosePayment(item)}
-                    style={styles.method}
+                    disabled={!acceptsOrders}
+                    style={{ ...styles.method, opacity: acceptsOrders ? 1 : 0.6 }}
                   >
                     <span
                       style={{

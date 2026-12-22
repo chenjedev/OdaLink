@@ -12,6 +12,7 @@ function CheckoutForm({
   shopPhone,
   shopSlug,
   lang = "en",
+  acceptsOrders = true,
 }) {
   const router = useRouter();
 
@@ -25,6 +26,16 @@ function CheckoutForm({
   async function continueToPayment(event) {
     event.preventDefault();
     setError("");
+
+    if (!acceptsOrders) {
+      setError(
+        t(
+          "This store is not taking orders right now.",
+          "Duka hili halipokei oda kwa sasa."
+        )
+      );
+      return;
+    }
 
     if (!shopId || !shopSlug) {
       setError(
@@ -122,9 +133,19 @@ function CheckoutForm({
           </p>
         )}
 
+        {!acceptsOrders && (
+          <p role="status" style={{ color: "#b45309" }}>
+            {t(
+              "This store is not taking orders right now.",
+              "Duka hili halipokei oda kwa sasa."
+            )}
+          </p>
+        )}
+
         <button
           type="submit"
           disabled={
+            !acceptsOrders ||
             loading ||
             !name.trim() ||
             phone.trim().length < 10 ||

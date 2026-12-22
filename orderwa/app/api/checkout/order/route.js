@@ -1,4 +1,4 @@
-import { revalidateTag } from 'next/cache'
+﻿import { revalidateTag } from 'next/cache'
 import { supabaseAdmin } from '../../../../lib/supabaseAdmin'
 import {
   errorResponse,
@@ -18,7 +18,10 @@ function normalizeItems(value) {
 
   const items = []
   for (const raw of value) {
-    const id = readString(raw?.id ?? raw?.product_id, 100)
+    const rawId = raw?.id ?? raw?.product_id
+    const id = (typeof rawId === 'string' || (typeof rawId === 'number' && Number.isSafeInteger(rawId)))
+      ? String(rawId).trim().slice(0, 100)
+      : ''
     const quantity = Number(raw?.quantity)
 
     if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
@@ -71,9 +74,13 @@ export async function POST(request) {
   })
 
   if (error) {
-    if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) {
-      return errorResponse('Checkout database setup is missing. Please run the latest Supabase migration.', 503)
+    const schemaCodes = new Set(['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883'])
+    const schemaMessage = /does not exist|could not find (the )?(table|function|column)/i.test(error.message || '')
+    if (schemaCodes.has(error.code) || schemaMessage) {
+      console.error('Checkout database schema error:', error.code, error.message)
+      return errorResponse('Checkout database setup is missing or out of date. Apply all storefront checkout migrations in Supabase.', 503)
     }
+    console.error('place_order failed:', error.code, error.message)
     const message = error.message || 'Order could not be submitted.'
     const status = message.includes('not available') || message.includes('no longer')
       ? 409
@@ -88,3 +95,6 @@ export async function POST(request) {
 
   return Response.json(data)
 }
+
+
+

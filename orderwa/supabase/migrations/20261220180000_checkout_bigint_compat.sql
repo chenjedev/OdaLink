@@ -39,3 +39,11 @@ create index if not exists store_events_shop_type_created_idx
 
 create index if not exists store_events_created_idx
   on public.store_events (created_at desc);
+
+-- Checkout and dashboard service-role access.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on table public.products to anon, authenticated, service_role;
+grant select on table public.shops to anon, authenticated, service_role;
+grant select, insert, update on table public.orders to anon, authenticated, service_role;
+grant select, insert, update, delete on table public.order_payment_proofs to anon, authenticated, service_role;
+grant select, insert on table public.store_events to anon, authenticated, service_role;

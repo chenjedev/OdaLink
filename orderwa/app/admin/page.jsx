@@ -3021,10 +3021,15 @@ export default function AdminPage() {
                 title={t('pv_title')}
                 subtitle={t('pv_sub')}
                 action={
-                  <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
-                    <Download size={14} />
-                    {t('s_export')}
-                  </ActionButton>
+                  <div className="flex flex-wrap gap-2">
+                    <ActionButton onClick={() => router.push('/dashboard/admin/subscription-payments')}>
+                      Subscription payments
+                    </ActionButton>
+                    <ActionButton onClick={exportPayments} disabled={extra.payments.length === 0}>
+                      <Download size={14} />
+                      {t('s_export')}
+                    </ActionButton>
+                  </div>
                 }
               >
                 {extra.payments.length === 0 ? (

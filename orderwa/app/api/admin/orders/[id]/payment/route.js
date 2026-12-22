@@ -3,7 +3,7 @@ import { adminDb, requireAdmin } from '../../../../../../lib/adminAuth'
 import {
   errorResponse,
   getClientIp,
-  isUuid,
+  isOrderId,
   rateLimit,
 } from '../../../../../../lib/apiHelpers'
 
@@ -23,7 +23,7 @@ export async function POST(request, context) {
   }
 
   const { id } = await context.params
-  if (!isUuid(id)) return errorResponse('Invalid order.')
+  if (!isOrderId(id)) return errorResponse('Invalid order.')
 
   let body
   try {
