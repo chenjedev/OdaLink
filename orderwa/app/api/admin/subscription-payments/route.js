@@ -1,27 +1,10 @@
 import { NextResponse } from 'next/server'
-import { adminDb } from '../../../../lib/adminAuth'
+import { revalidateTag } from 'next/cache'
+import { adminDb, requireAdmin } from '../../../../lib/adminAuth'
 
 export const dynamic = 'force-dynamic'
 
 const SUBSCRIPTION_DAYS = 30
-
-async function requirePlatformAdmin(request) {
-  const header = request.headers.get('authorization') || ''
-  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-  if (!token) return null
-
-  const { data, error } = await adminDb.auth.getUser(token)
-  if (error || !data?.user) return null
-
-  const { data: row, error: rowError } = await adminDb
-    .from('platform_admins')
-    .select('user_id')
-    .eq('user_id', data.user.id)
-    .maybeSingle()
-
-  if (rowError || !row) return null
-  return data.user
-}
 
 function addDays(base, days) {
   const d = new Date(base)
@@ -30,7 +13,7 @@ function addDays(base, days) {
 }
 
 export async function GET(request) {
-  const admin = await requirePlatformAdmin(request)
+  const admin = await requireAdmin(request)
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   const { data, error } = await adminDb
@@ -80,7 +63,7 @@ export async function GET(request) {
 }
 
 export async function PUT(request) {
-  const admin = await requirePlatformAdmin(request)
+  const admin = await requireAdmin(request)
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   let body
@@ -136,6 +119,14 @@ export async function PUT(request) {
       .upsert({ shop_id: payment.shop_id, paid_until: paidUntil }, { onConflict: 'shop_id' })
 
     if (subError) return NextResponse.json({ error: subError.message }, { status: 500 })
+
+    const { error: shopError } = await adminDb
+      .from('shops')
+      .update({ plan: 'paid', expires_at: paidUntil })
+      .eq('id', payment.shop_id)
+
+    if (shopError) return NextResponse.json({ error: shopError.message }, { status: 500 })
+    revalidateTag('storefront-shops', 'max')
   }
 
   const { data: sub } = await adminDb

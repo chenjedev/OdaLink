@@ -30,6 +30,7 @@ type Shop = {
   name: string;
   slug: string;
   phone: string | null;
+  is_active: boolean | null;
 };
 
 type Product = {
@@ -130,6 +131,7 @@ export default function DashboardPage() {
   const [ordersQuery, setOrdersQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [paidUntil, setPaidUntil] = useState<string | null>(null);
+  const [ordersVersion, setOrdersVersion] = useState(0);
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -143,6 +145,7 @@ export default function DashboardPage() {
   // as soon as setShop() receives the saved details.
   const needsSetup =
     !!shop && (!shop.name?.trim() || !shop.phone?.trim());
+  const shopDisabled = !!shop && shop.is_active === false;
 
   useEffect(() => {
     function applyUrlState() {
@@ -240,7 +243,7 @@ export default function DashboardPage() {
         // CHANGE 2a: also read "phone"
         const { data: shopData, error: shopError } = await supabase
           .from("shops")
-          .select("id, name, slug, phone")
+          .select("id, name, slug, phone, is_active")
           .eq("owner_id", user.id)
           .maybeSingle();
 
@@ -321,6 +324,29 @@ export default function DashboardPage() {
       if (channel) void supabase.removeChannel(channel);
     };
   }, [router]);
+
+  useEffect(() => {
+    const shopId = shop?.id;
+    if (!shopId || ordersVersion === 0) return;
+    let active = true;
+    async function refreshOrders() {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("shop_id", shopId)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error(error.message);
+        return;
+      }
+      if (active) setOrders((data as OrderRow[]) ?? []);
+    }
+    void refreshOrders();
+    return () => {
+      active = false;
+    };
+  }, [shop?.id, ordersVersion]);
 
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -595,6 +621,15 @@ export default function DashboardPage() {
           </p>
         )}
 
+        {shopDisabled && (
+          <p className="dashboard-live-message" role="status">
+            {t(
+              "Your shop is currently disabled by an administrator. Customers cannot place orders until it is re-enabled.",
+              "Duka lako limezimwa na msimamizi. Wateja hawawezi kuweka oda mpaka litakapowashwa tena."
+            )}
+          </p>
+        )}
+
         {showSubscriptionBanner && (
           <div className="dashboard-live-message" role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <span>
@@ -739,6 +774,8 @@ export default function DashboardPage() {
             <OrdersPanel
               orders={orders}
               lang={lang}
+              shopId={shop.id}
+              acceptsOrders={!shopDisabled}
               initialStatus={ordersFilter}
               initialDate={ordersDate}
               initialQuery={ordersQuery}
@@ -747,6 +784,7 @@ export default function DashboardPage() {
                   prev.map((o) => (o.id === id ? { ...o, status } : o))
                 )
               }
+              onOrderCreated={() => setOrdersVersion((v) => v + 1)}
             />
           </div>
         )}
@@ -763,7 +801,7 @@ export default function DashboardPage() {
         )}
 
         {activeTab === "subscription" && shop && (
-          <SubscriptionPanel shopId={shop.id} shopName={shop.name || ""} />
+          <SubscriptionPanel shopId={shop.id} shopName={shop.name || ""} disabled={shopDisabled} />
         )}
 
         {activeTab === "settings" && shop && (

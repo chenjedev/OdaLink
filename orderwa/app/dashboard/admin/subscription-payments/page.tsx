@@ -151,6 +151,7 @@ export default function SubscriptionPaymentsAdminPage() {
         <div style={styles.card}>
           <h1 style={styles.title}>Access denied</h1>
           <p style={styles.muted}>You do not have permission to view this page.</p>
+          <Link href="/admin" style={styles.backLink}>Back to admin</Link>
         </div>
       </main>
     );
@@ -159,21 +160,22 @@ export default function SubscriptionPaymentsAdminPage() {
   return (
     <main style={styles.page}>
       <div style={styles.card}>
-        <div style={styles.header}>
+        <div className="sp-header">
           <div>
+            <Link href="/admin" style={styles.backLink}>← Back</Link>
             <p style={styles.kicker}>ADMIN</p>
             <h1 style={styles.title}>Subscription payments</h1>
             <p style={styles.muted}>Review transaction IDs submitted by shop owners.</p>
           </div>
-          <Link href="/dashboard/admin/payment-settings" style={styles.link}>
+          <Link href="/dashboard/admin/payment-settings" className="sp-link">
             Payment settings
           </Link>
         </div>
 
-        <div style={styles.stats}>
-          <div style={styles.stat}><strong>{counts.pending}</strong><span>Pending</span></div>
-          <div style={styles.stat}><strong>{counts.approved}</strong><span>Approved</span></div>
-          <div style={styles.stat}><strong>{counts.rejected}</strong><span>Rejected</span></div>
+        <div className="sp-stats">
+          <div style={styles.stat}><strong style={styles.statValue}>{counts.pending}</strong><span style={styles.statLabel}>Pending</span></div>
+          <div style={styles.stat}><strong style={styles.statValue}>{counts.approved}</strong><span style={styles.statLabel}>Approved</span></div>
+          <div style={styles.stat}><strong style={styles.statValue}>{counts.rejected}</strong><span style={styles.statLabel}>Rejected</span></div>
         </div>
 
         {error && <p style={styles.error} role="alert">{error}</p>}
@@ -185,7 +187,7 @@ export default function SubscriptionPaymentsAdminPage() {
           <div style={styles.list}>
             {sortedPayments.map((p) => (
               <article key={p.id} style={styles.item}>
-                <div style={styles.itemTop}>
+                <div className="sp-item-top">
                   <div style={{ minWidth: 0 }}>
                     <strong style={styles.shop}>{p.shop_name}</strong>
                     <p style={styles.email}>{p.owner_email || "No owner email"}</p>
@@ -193,18 +195,19 @@ export default function SubscriptionPaymentsAdminPage() {
                   <span style={{ ...styles.badge, ...badgeStyle(p.status) }}>{p.status}</span>
                 </div>
 
-                <div style={styles.details}>
-                  <div><span>Transaction ID</span><strong>{p.transaction_id}</strong></div>
-                  <div><span>Amount</span><strong>{formatTzs(p.amount)}</strong></div>
-                  <div><span>Submitted</span><strong>{formatDate(p.created_at)}</strong></div>
-                  <div><span>Paid until</span><strong>{formatDate(p.paid_until)}</strong></div>
+                <div className="sp-details">
+                  <div className="sp-detail"><span>Transaction ID</span><strong>{p.transaction_id}</strong></div>
+                  <div className="sp-detail"><span>Amount</span><strong>{formatTzs(p.amount)}</strong></div>
+                  <div className="sp-detail"><span>Submitted</span><strong>{formatDate(p.created_at)}</strong></div>
+                  <div className="sp-detail"><span>Paid until</span><strong>{formatDate(p.paid_until)}</strong></div>
                 </div>
 
                 {p.status === "pending" && (
                   <div style={styles.actions}>
                     <button
                       type="button"
-                      style={{ ...styles.button, ...styles.approve, opacity: busyId === p.id ? 0.7 : 1 }}
+                      className="sp-btn sp-btn-approve"
+                      style={{ opacity: busyId === p.id ? 0.7 : 1 }}
                       disabled={busyId === p.id}
                       onClick={() => void review(p.id, "approve")}
                     >
@@ -212,7 +215,8 @@ export default function SubscriptionPaymentsAdminPage() {
                     </button>
                     <button
                       type="button"
-                      style={{ ...styles.button, ...styles.reject, opacity: busyId === p.id ? 0.7 : 1 }}
+                      className="sp-btn sp-btn-reject"
+                      style={{ opacity: busyId === p.id ? 0.7 : 1 }}
                       disabled={busyId === p.id}
                       onClick={() => void review(p.id, "reject")}
                     >
@@ -225,38 +229,58 @@ export default function SubscriptionPaymentsAdminPage() {
           </div>
         )}
       </div>
+      <style>{`
+        .sp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .sp-link { color: #2dd4bf; font-weight: 700; font-size: 14px; text-decoration: none; padding: 8px 12px; border: 1px solid #1f4a45; border-radius: 8px; white-space: nowrap; background: #0d1f1d; }
+        .sp-link:hover { background: #132b28; }
+        .sp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+        .sp-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+        .sp-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        .sp-detail { display: grid; gap: 4px; min-width: 0; }
+        .sp-detail span { font-size: 12px; color: #8a8a8a; }
+        .sp-detail strong { font-size: 14px; color: #f5f5f5; overflow-wrap: anywhere; }
+        .sp-btn { padding: 10px 14px; border: 0; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .sp-btn-approve { background: #0f766e; }
+        .sp-btn-approve:hover { background: #0d6b63; }
+        .sp-btn-reject { background: #b91c1c; }
+        .sp-btn-reject:hover { background: #a31818; }
+        @media (max-width: 640px) {
+          .sp-stats { grid-template-columns: 1fr; }
+          .sp-item-top { flex-direction: column; align-items: flex-start; }
+          .sp-details { grid-template-columns: 1fr 1fr; }
+          .sp-btn { width: 100%; }
+        }
+        @media (max-width: 420px) {
+          .sp-details { grid-template-columns: 1fr; }
+        }
+      `}</style>
     </main>
   );
 }
 
 function badgeStyle(status: string): React.CSSProperties {
-  if (status === "approved") return { background: "#dcfce7", color: "#166534" };
-  if (status === "rejected") return { background: "#fee2e2", color: "#991b1b" };
-  return { background: "#fef9c3", color: "#854d0e" };
+  if (status === "approved") return { background: "#052e1a", color: "#4ade80", border: "1px solid #14532d" };
+  if (status === "rejected") return { background: "#3b0d0d", color: "#f87171", border: "1px solid #7f1d1d" };
+  return { background: "#3a2f06", color: "#facc15", border: "1px solid #713f12" };
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#f8fafc", padding: "24px 16px", fontFamily: "Arial, Helvetica, sans-serif", color: "#0f172a" },
-  card: { maxWidth: 900, margin: "0 auto", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 20 },
-  header: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
-  kicker: { margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#64748b" },
-  title: { margin: "6px 0 6px", fontSize: 24, fontWeight: 800 },
-  muted: { margin: 0, color: "#64748b", fontSize: 14, lineHeight: 1.6 },
-  link: { color: "#0f766e", fontWeight: 700, fontSize: 14, textDecoration: "none", padding: "8px 10px", border: "1px solid #d1e7e5", borderRadius: 8 },
-  stats: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, margin: "18px 0" },
-  stat: { display: "grid", gap: 4, padding: "12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e5e7eb", textAlign: "center" },
-  error: { margin: "0 0 12px", color: "#dc2626", fontSize: 14 },
-  notice: { margin: "0 0 12px", color: "#16a34a", fontSize: 14, fontWeight: 600 },
-  empty: { margin: "24px 0 0", textAlign: "center", color: "#64748b", fontSize: 14 },
+  page: { minHeight: "100vh", background: "#050505", padding: "24px 16px", fontFamily: "Arial, Helvetica, sans-serif", color: "#ededed" },
+  card: { maxWidth: 900, margin: "0 auto", background: "#101010", border: "1px solid #292929", borderRadius: 14, padding: 20 },
+  kicker: { margin: "10px 0 0", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#8a8a8a" },
+  title: { margin: "6px 0 6px", fontSize: 24, fontWeight: 800, lineHeight: 1.2, color: "#f5f5f5" },
+  muted: { margin: 0, color: "#a3a3a3", fontSize: 14, lineHeight: 1.6 },
+  stat: { display: "grid", gap: 4, padding: "12px", borderRadius: 10, background: "#151515", border: "1px solid #292929", textAlign: "center" },
+  statValue: { fontSize: 22, color: "#f5f5f5" },
+  statLabel: { fontSize: 12, color: "#a3a3a3" },
+  error: { margin: "0 0 12px", color: "#f87171", fontSize: 14 },
+  notice: { margin: "0 0 12px", color: "#4ade80", fontSize: 14, fontWeight: 600 },
+  empty: { margin: "24px 0 0", textAlign: "center", color: "#a3a3a3", fontSize: 14 },
   list: { display: "grid", gap: 12 },
-  item: { border: "1px solid #e5e7eb", borderRadius: 12, padding: 14, display: "grid", gap: 12 },
-  itemTop: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
-  shop: { fontSize: 16, overflowWrap: "anywhere" },
-  email: { margin: "4px 0 0", fontSize: 13, color: "#64748b", overflowWrap: "anywhere" },
+  item: { border: "1px solid #292929", borderRadius: 12, padding: 14, display: "grid", gap: 12, background: "#0c0c0c" },
+  shop: { fontSize: 16, overflowWrap: "anywhere", color: "#f5f5f5" },
+  email: { margin: "4px 0 0", fontSize: 13, color: "#a3a3a3", overflowWrap: "anywhere" },
   badge: { fontSize: 12, fontWeight: 700, textTransform: "capitalize", padding: "4px 10px", borderRadius: 999, whiteSpace: "nowrap" },
-  details: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 },
   actions: { display: "flex", gap: 8, flexWrap: "wrap" },
-  button: { padding: "10px 14px", border: 0, borderRadius: 8, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer" },
-  approve: { background: "#0f766e" },
-  reject: { background: "#b91c1c" },
+  backLink: { color: "#a3a3a3", fontSize: 13, textDecoration: "none", display: "inline-block", marginBottom: 4 },
 };

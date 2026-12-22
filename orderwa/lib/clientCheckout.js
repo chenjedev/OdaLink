@@ -1,3 +1,20 @@
+import { supabase } from "./supabase";
+
+export async function checkShopAcceptsOrders(shopId) {
+  const { data, error } = await supabase
+    .from("shops")
+    .select("is_active, expires_at")
+    .eq("id", shopId)
+    .maybeSingle();
+
+  if (error || !data) return false;
+  if (data.is_active === false) return false;
+  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+    return false;
+  }
+  return true;
+}
+
 export async function createServerOrder(checkout, payment = {}) {
   const response = await fetch("/api/checkout/order", {
     method: "POST",

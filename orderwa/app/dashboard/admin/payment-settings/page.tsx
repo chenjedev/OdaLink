@@ -99,13 +99,24 @@ export default function AdminPaymentSettingsPage() {
   }
 
   if (loading) return <main style={styles.page}><div style={styles.card}>Loading...</div></main>;
-  if (forbidden) return <main style={styles.page}><div style={styles.card}><h1 style={styles.title}>Access denied</h1><p style={styles.muted}>You do not have permission to view this page.</p></div></main>;
+  if (forbidden) {
+    return (
+      <main style={styles.page}>
+        <div style={styles.card}>
+          <h1 style={styles.title}>Access denied</h1>
+          <p style={styles.muted}>You do not have permission to view this page.</p>
+          <Link href="/admin" style={styles.backLink}>Back to admin</Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main style={styles.page}>
       <div style={styles.card}>
         <div style={styles.header}>
           <div>
+            <Link href="/admin" style={styles.backLink}>← Back</Link>
             <p style={styles.kicker}>ADMIN</p>
             <h1 style={styles.title}>Payment settings</h1>
             <p style={styles.muted}>These details are shown to sellers on the Subscription page.</p>
@@ -142,17 +153,18 @@ export default function AdminPaymentSettingsPage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#f8fafc", padding: "24px 16px", fontFamily: "Arial, Helvetica, sans-serif", color: "#0f172a" },
-  card: { maxWidth: 560, margin: "0 auto", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 20 },
+  page: { minHeight: "100vh", background: "#050505", padding: "24px 16px", fontFamily: "Arial, Helvetica, sans-serif", color: "#ededed" },
+  card: { maxWidth: 560, margin: "0 auto", background: "#101010", border: "1px solid #292929", borderRadius: 14, padding: 20 },
   header: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
-  link: { color: "#0f766e", fontWeight: 700, fontSize: 14, textDecoration: "none", padding: "8px 10px", border: "1px solid #d1e7e5", borderRadius: 8 },
-  kicker: { margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#64748b" },
-  title: { margin: "6px 0 6px", fontSize: 24, fontWeight: 800 },
-  muted: { margin: "0 0 16px", color: "#64748b", fontSize: 14, lineHeight: 1.6 },
-  error: { margin: "0 0 12px", color: "#dc2626", fontSize: 14 },
-  notice: { margin: "0 0 12px", color: "#16a34a", fontSize: 14, fontWeight: 600 },
+  link: { color: "#2dd4bf", fontWeight: 700, fontSize: 14, textDecoration: "none", padding: "8px 10px", border: "1px solid #1f4a45", borderRadius: 8, background: "#0d1f1d" },
+  backLink: { color: "#a3a3a3", fontSize: 13, textDecoration: "none", display: "inline-block", marginBottom: 4 },
+  kicker: { margin: "10px 0 0", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#8a8a8a" },
+  title: { margin: "6px 0 6px", fontSize: 24, fontWeight: 800, color: "#f5f5f5" },
+  muted: { margin: "0 0 16px", color: "#a3a3a3", fontSize: 14, lineHeight: 1.6 },
+  error: { margin: "0 0 12px", color: "#f87171", fontSize: 14 },
+  notice: { margin: "0 0 12px", color: "#4ade80", fontSize: 14, fontWeight: 600 },
   form: { display: "grid", gap: 14 },
-  label: { display: "grid", gap: 6, fontSize: 14, fontWeight: 600, color: "#334155" },
-  input: { width: "100%", boxSizing: "border-box", padding: "12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 15 },
+  label: { display: "grid", gap: 6, fontSize: 14, fontWeight: 600, color: "#d4d4d4" },
+  input: { width: "100%", boxSizing: "border-box", padding: "12px", border: "1px solid #3a3a3a", borderRadius: 8, fontSize: 15, background: "#151515", color: "#f5f5f5" },
   button: { marginTop: 6, width: "fit-content", padding: "12px 18px", background: "#0f766e", color: "#fff", border: 0, borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: "pointer" },
 };

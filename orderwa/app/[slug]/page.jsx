@@ -19,7 +19,11 @@ async function getShop(slug) {
     throw new Error(`Load shop failed: ${error.message}`)
   }
 
-  return data ?? null
+  if (!data) return null
+  const acceptsOrders =
+    data.is_active !== false &&
+    (!data.expires_at || new Date(data.expires_at).getTime() > Date.now())
+  return { ...data, accepts_orders: acceptsOrders }
 }
 
 const getCachedShop = unstable_cache(getShop, ['storefront-shop'], {
@@ -48,29 +52,17 @@ const getCachedProducts = unstable_cache(getProducts, ['storefront-products'], {
   tags: ['storefront-products'],
 })
 
-async function getAcceptsOrders(shopId) {
-  const { data, error } = await supabase.rpc('shop_accepts_orders', {
-    p_shop: shopId,
-  })
-
-  if (error) {
-    console.error('shop_accepts_orders failed:', error.message)
-    return true
-  }
-
-  return data === true
-}
-
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const shop = await getCachedShop(slug)
 
-  if (!shop || shop.is_active === false) {
+  if (!shop) {
     return { title: 'Shop not found | OdaLink', robots: { index: false } }
   }
 
   return {
     title: `${shop.name} | OdaLink store`,
+    ...(shop.is_active === false ? { robots: { index: false } } : {}),
     description: `Shop products from ${shop.name} and send your order directly to the seller on WhatsApp.`,
     openGraph: {
       title: `${shop.name} | OdaLink store`,
@@ -84,12 +76,12 @@ export default async function ShopStorePage({ params }) {
   const { slug } = await params
   const shop = await getCachedShop(slug)
 
-  if (!shop || shop.is_active === false) notFound()
+  if (!shop) notFound()
 
-  const [{ products, productsError }, acceptsOrders] = await Promise.all([
+  const [{ products, productsError }] = await Promise.all([
     getCachedProducts(shop.id),
-    getAcceptsOrders(shop.id),
   ])
+  const acceptsOrders = shop.accepts_orders
 
   return (
     <ProductList

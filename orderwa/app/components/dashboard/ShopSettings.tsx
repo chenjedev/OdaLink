@@ -10,6 +10,7 @@ type Shop = {
   name: string;
   slug: string;
   phone: string | null;
+  is_active: boolean | null;
 };
 
 type PaymentMethod = {
@@ -468,7 +469,7 @@ export default function ShopSettings({
 
       const { data, error: shopError } = await supabase
         .from("shops")
-        .select("id, name, slug, phone")
+        .select("id, name, slug, phone, is_active")
         .eq("owner_id", user.id)
         .maybeSingle();
 
@@ -612,7 +613,7 @@ export default function ShopSettings({
         slug: newSlug,
       })
       .eq("id", shop.id)
-      .select("id, name, slug, phone");
+      .select("id, name, slug, phone, is_active");
 
     setSaving(false);
 

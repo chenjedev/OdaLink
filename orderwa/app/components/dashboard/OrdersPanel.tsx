@@ -3,12 +3,15 @@
 import { useState } from "react";
 import {
   ChevronDown,
+  Eye,
   MessageCircle,
   Phone,
   Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import NewOrderForm from "./NewOrderForm";
 
 export type OrderItem = {
   product_id: number | string;
@@ -24,7 +27,22 @@ export type Order = {
   items: OrderItem[];
   total: number;
   status: string;
+  payment_status?: string;
+  payment_method?: string;
+  payment_reference?: string;
+  payment_proof_note?: string;
+  status_history?: Array<{ status?: string; at?: string; actor?: string }>;
   created_at: string;
+};
+
+type PaymentProof = {
+  id: string;
+  file_name?: string;
+  mime_type?: string;
+  content_base64?: string;
+  sms_text?: string;
+  status?: string;
+  created_at?: string;
 };
 
 type Lang = "en" | "sw";
@@ -63,14 +81,20 @@ function toIntl(phone: string) {
 export default function OrdersPanel({
   orders,
   lang,
+  shopId,
+  acceptsOrders = true,
   onStatusChanged,
+  onOrderCreated,
   initialStatus = "all",
   initialDate = "",
   initialQuery = "",
 }: {
   orders: Order[];
   lang: Lang;
+  shopId: string;
+  acceptsOrders?: boolean;
   onStatusChanged: (id: number | string, status: string) => void;
+  onOrderCreated?: () => void;
   initialStatus?: string;
   initialDate?: string;
   initialQuery?: string;
@@ -82,7 +106,12 @@ export default function OrdersPanel({
   const [showDates, setShowDates] = useState(Boolean(initialDate));
   const [openId, setOpenId] = useState<number | string | null>(null);
   const [closedQuery, setClosedQuery] = useState("");
+  const [showNewOrder, setShowNewOrder] = useState(false);
   const [error, setError] = useState("");
+  const [updatingId, setUpdatingId] = useState<number | string | null>(null);
+  const [proofOrder, setProofOrder] = useState<Order | null>(null);
+  const [proofs, setProofs] = useState<PaymentProof[]>([]);
+  const [proofLoading, setProofLoading] = useState(false);
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -95,6 +124,45 @@ export default function OrdersPanel({
       cancelled: "Imeghairiwa",
     };
     return labels[status.toLowerCase()] ?? status;
+  }
+
+  function paymentLabel(status?: string) {
+    const normalized = (status || "unpaid").toLowerCase();
+    if (lang === "en") return normalized;
+    const labels: Record<string, string> = {
+      submitted: "Imewasilishwa",
+      verified: "Imethibitishwa",
+      rejected: "Imekataliwa",
+    };
+    return labels[normalized] ?? normalized;
+  }
+
+  async function openPaymentProof(order: Order) {
+    setProofOrder(order);
+    setProofs([]);
+    setProofLoading(true);
+
+    try {
+      const params = new URLSearchParams({
+        id: String(order.id),
+        phone: order.customer_phone,
+      });
+      const response = await fetch(`/api/orders/${encodeURIComponent(order.id)}?${params}`, {
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load payment proof.");
+      setProofs(Array.isArray(data.proofs) ? data.proofs : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load payment proof.");
+    } finally {
+      setProofLoading(false);
+    }
+  }
+
+  function closePaymentProof() {
+    setProofOrder(null);
+    setProofs([]);
   }
 
   function formatDate(value: string) {
@@ -130,6 +198,7 @@ export default function OrdersPanel({
     orderId: number | string,
     newStatus: string
   ) {
+    if (updatingId !== null) return;
     setError("");
 
     // Cancelling is permanent (stock goes back), so ask first.
@@ -143,6 +212,8 @@ export default function OrdersPanel({
       if (!ok) return;
     }
 
+      setUpdatingId(orderId);
+
     const { data, error: updateErr } = await supabase.rpc("set_order_status", {
       p_order_id: orderId,
       p_status: newStatus,
@@ -155,10 +226,12 @@ export default function OrdersPanel({
         updateErr?.message ||
           t("Could not update the status", "Imeshindwa kubadilisha hali ya oda")
       );
+      setUpdatingId(null);
       return;
     }
 
     onStatusChanged(orderId, newStatus);
+    setUpdatingId(null);
   }
 
   const q = search.trim().toLowerCase();
@@ -194,16 +267,23 @@ export default function OrdersPanel({
     <div className="op-root">
       {/* Status tabs */}
       <div className="op-tabs">
-        {["all", ...STATUSES].map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`op-tab${statusFilter === s ? " is-active" : ""}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s === "all" ? t("All", "Zote") : statusLabel(s)}
-          </button>
-        ))}
+        {["all", ...STATUSES].map((s) => {
+          const count =
+            s === "all"
+              ? orders.length
+              : orders.filter((o) => o.status.toLowerCase() === s).length;
+          return (
+            <button
+              key={s}
+              type="button"
+              className={`op-tab${statusFilter === s ? " is-active" : ""}`}
+              onClick={() => setStatusFilter(s)}
+            >
+              {s === "all" ? t("All", "Zote") : statusLabel(s)}
+              <span className="op-tab-count">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Search + filter icon */}
@@ -250,25 +330,55 @@ export default function OrdersPanel({
         </div>
       )}
 
-      {/* Count + clear */}
+      {/* Count + clear + new order */}
       <div className="op-bar">
         <span>
           {filtered.length} {t("orders", "oda")}
         </span>
-        {hasFilters && (
-          <button type="button" className="op-clear" onClick={clearFilters}>
-            {t("Clear filters", "Futa vichujio")}
+        <div className="op-bar-actions">
+          {hasFilters && (
+            <button type="button" className="op-clear" onClick={clearFilters}>
+              {t("Clear filters", "Futa vichujio")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="op-new-btn"
+            disabled={!acceptsOrders}
+            title={
+              acceptsOrders
+                ? undefined
+                : "New orders are disabled while your shop is disabled."
+            }
+            onClick={() => setShowNewOrder(true)}
+          >
+            + {t("New order", "Oda mpya")}
           </button>
-        )}
+        </div>
       </div>
 
+      {!acceptsOrders && (
+        <p className="op-disabled-note" role="status">
+          New orders are disabled while your shop is disabled.
+        </p>
+      )}
+
       {error && <p className="op-error">{error}</p>}
+
+      {showNewOrder && (
+        <NewOrderForm
+          shopId={shopId}
+          onClose={() => setShowNewOrder(false)}
+          onCreated={() => onOrderCreated?.()}
+        />
+      )}
 
       {/* Orders */}
       {filtered.map((o) => {
         const open =
           openId === o.id || (!openId && deepLinkedOrder?.id === o.id);
         const customer = niceName(o.customer_name);
+        const paymentStatus = (o.payment_status || "unpaid").toLowerCase();
         const greeting = t(
           `Hello ${customer}, this is about your order #${o.id}.`,
           `Habari ${customer}, kuhusu oda yako #${o.id}.`
@@ -300,14 +410,12 @@ export default function OrdersPanel({
                   {customer}
                 </div>
                 <div className="op-row-sub">
-                  {Number(o.total).toLocaleString()} TZS ·{" "}
-                  {formatDate(o.created_at)}
+                  {itemsSummary(o.items) || "—"}
                 </div>
-
-                <ChevronDown
-                  size={18}
-                  className={`op-chevron${open ? " is-open" : ""}`}
-                />
+                <div className="op-row-meta">
+                  <strong>{Number(o.total).toLocaleString()} TZS</strong>
+                  <span>{formatDate(o.created_at)}</span>
+                </div>
               </button>
 
               <div className="op-row-actions">
@@ -316,28 +424,46 @@ export default function OrdersPanel({
                 >
                   {statusLabel(o.status)}
                 </span>
-
+                {paymentStatus !== "unpaid" && (
+                  <span className={`op-payment-badge op-payment-${paymentStatus}`}>
+                    {t("Payment", "Malipo")}: {paymentLabel(paymentStatus)}
+                  </span>
+                )}
                 <div className="op-contact">
-                  <a className="op-btn" href={`tel:${toIntl(o.customer_phone)}`}>
-                    <Phone size={16} />
-                    <span>{o.customer_phone}</span>
-                  </a>
-
                   <a
-                    className="op-btn op-btn-wa"
+                    className="op-icon-btn"
+                    href={`tel:${toIntl(o.customer_phone)}`}
+                    title={t("Call customer", "Piga mteja")}
+                    aria-label={t("Call customer", "Piga mteja")}
+                  >
+                    <Phone size={16} />
+                  </a>
+                  <a
+                    className="op-icon-btn op-icon-btn-wa"
                     href={toWhatsApp(o.customer_phone, greeting)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title="WhatsApp"
+                    aria-label="WhatsApp"
                   >
                     <MessageCircle size={16} />
-                    <span>WhatsApp</span>
                   </a>
+                  {["submitted", "verified", "rejected"].includes(paymentStatus) && (
+                    <button
+                      type="button"
+                      className="op-icon-btn"
+                      onClick={() => void openPaymentProof(o)}
+                      title={t("View payment proof", "Ona uthibitisho wa malipo")}
+                      aria-label={t("View payment proof", "Ona uthibitisho wa malipo")}
+                    >
+                      <Eye size={16} />
+                    </button>
+                  )}
                 </div>
-
                 <select
                   className="op-select"
                   value={o.status}
-                  disabled={o.status === "cancelled"}
+                  disabled={o.status === "cancelled" || updatingId === o.id}
                   onChange={(e) =>
                     void handleStatusChange(o.id, e.target.value)
                   }
@@ -345,16 +471,39 @@ export default function OrdersPanel({
                 >
                   {STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {statusLabel(s)}
+                      {updatingId === o.id
+                        ? t("Updating...", "Inasasisha...")
+                        : statusLabel(s)}
                     </option>
                   ))}
                 </select>
+                <ChevronDown
+                  size={18}
+                  className={`op-chevron${open ? " is-open" : ""}`}
+                />
               </div>
             </div>
 
             {open && (
               <div className="op-detail" id={`op-items-${String(o.id)}`}>
-                <p className="op-items">{itemsSummary(o.items) || "—"}</p>
+                <div className="op-detail-grid">
+                  <div>
+                    <span>{t("Items", "Bidhaa")}</span>
+                    <p className="op-items">{itemsSummary(o.items) || "—"}</p>
+                  </div>
+                  <div>
+                    <span>{t("Payment", "Malipo")}</span>
+                    <strong>{paymentLabel(paymentStatus)}</strong>
+                  </div>
+                  <div>
+                    <span>{t("Total", "Jumla")}</span>
+                    <strong>{Number(o.total).toLocaleString()} TZS</strong>
+                  </div>
+                  <div>
+                    <span>{t("Phone", "Simu")}</span>
+                    <strong>{o.customer_phone || "—"}</strong>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -369,6 +518,65 @@ export default function OrdersPanel({
               ? t("No order matches these filters.", "Hakuna oda inayolingana na vichujio hivi.")
               : t("No orders yet.", "Bado hakuna oda.")}
         </p>
+      )}
+
+      {proofOrder && (
+        <div className="op-modal-backdrop" role="presentation" onMouseDown={closePaymentProof}>
+          <div
+            className="op-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Payment proof", "Uthibitisho wa malipo")}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="op-modal-head">
+              <div>
+                <span>{t("Payment proof", "Uthibitisho wa malipo")}</span>
+                <strong>#{proofOrder.id} · {niceName(proofOrder.customer_name)}</strong>
+              </div>
+              <button
+                type="button"
+                className="op-modal-close"
+                onClick={closePaymentProof}
+                aria-label={t("Close", "Funga")}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="op-modal-body">
+              {proofLoading && (
+                <p className="op-modal-loading">{t("Loading proof...", "Inapakia uthibitisho...")}</p>
+              )}
+              {!proofLoading && proofs.length === 0 && (
+                <p className="op-modal-loading">
+                  {t("No payment proof uploaded.", "Hakuna uthibitisho wa malipo uliowekwa.")}
+                </p>
+              )}
+              {proofs.map((proof) => (
+                <div className="op-proof" key={proof.id}>
+                  {proof.mime_type?.startsWith("image/") && proof.content_base64 ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`data:${proof.mime_type};base64,${proof.content_base64}`}
+                      alt={proof.file_name || t("Payment proof", "Uthibitisho wa malipo")}
+                    />
+                  ) : (
+                    <div className="op-proof-file">
+                      {proof.file_name || t("Payment proof", "Uthibitisho wa malipo")}
+                    </div>
+                  )}
+                  {proof.sms_text && (
+                    <p className="op-proof-sms">
+                      <span>{t("Payment SMS", "SMS ya malipo")}</span>
+                      {proof.sms_text}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

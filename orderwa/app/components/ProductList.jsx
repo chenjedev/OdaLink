@@ -94,28 +94,9 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("featured");
   const [page, setPage] = useState(1);
-  const [cart, setCart] = useState(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = window.localStorage.getItem(`cart:${shopSlug}`);
-      return saved
-        ? normalizeCart(JSON.parse(saved), Array.isArray(products) ? products : [])
-        : [];
-    } catch {
-      return [];
-    }
-  });
-  const [cartLoaded] = useState(true);
+  const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [lang, setLang] = useState(() => {
-    if (typeof window === "undefined") return "en";
-    try {
-      const saved = window.localStorage.getItem(`lang:${shopSlug}`);
-      return saved === "sw" || saved === "en" ? saved : "en";
-    } catch {
-      return "en";
-    }
-  });
+  const [lang, setLang] = useState("en");
   const cartButtonRef = useRef(null);
   const drawerRef = useRef(null);
 
@@ -129,6 +110,30 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
     () => normalizeCart(cart, safeProducts),
     [cart, safeProducts]
   );
+
+  const [cartLoaded, setCartLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      let savedCart = [];
+      let savedLang = "en";
+      try {
+        const rawCart = localStorage.getItem(cartKey);
+        if (rawCart) savedCart = normalizeCart(JSON.parse(rawCart), safeProducts);
+        const rawLang = localStorage.getItem(`lang:${shopSlug}`);
+        if (rawLang === "sw" || rawLang === "en") savedLang = rawLang;
+      } catch {}
+      setCart(savedCart);
+      setLang(savedLang);
+      setCartLoaded(true);
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [cartKey, shopSlug, safeProducts]);
 
   useEffect(() => {
     if (!cartLoaded) return;
