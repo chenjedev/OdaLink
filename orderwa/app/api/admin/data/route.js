@@ -17,10 +17,11 @@ export async function GET(request) {
 
   /* Maelezo ya duka moja (drawer) */
   if (shopId) {
-    const [products, notes, payments, events] = await Promise.all([
+    const [products, notes, payments, subPayments, events] = await Promise.all([
       supabaseAdmin.from('products').select('id', { count: 'exact' }).eq('shop_id', shopId),
       supabaseAdmin.from('shop_notes').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(50),
       supabaseAdmin.from('payments').select('*').eq('shop_id', shopId).order('paid_at', { ascending: false }).limit(20),
+      supabaseAdmin.from('subscription_payments').select('id, amount, transaction_id, status, created_at').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(20),
       supabaseAdmin.from('store_events').select('event_type').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(5000),
     ])
 
@@ -29,10 +30,20 @@ export async function GET(request) {
       if (event.event_type in funnel) funnel[event.event_type] += 1
     }
 
+    const subPaymentRows = (subPayments.data || []).map((p) => ({
+      id: `sub-${p.id}`,
+      paid_at: p.created_at,
+      amount: p.amount,
+      method: 'lipa_namba',
+      reference: p.transaction_id ? `${p.transaction_id} (${p.status})` : p.status,
+      recorded_by: 'subscription',
+      source: 'subscription',
+    }))
+
     return NextResponse.json({
       productsCount: products.count ?? products.data?.length ?? 0,
       notes: notes.data || [],
-      payments: payments.data || [],
+      payments: [...(payments.data || []), ...subPaymentRows].sort((a, b) => new Date(b.paid_at || b.created_at || 0).getTime() - new Date(a.paid_at || a.created_at || 0).getTime()),
       funnel,
     })
   }

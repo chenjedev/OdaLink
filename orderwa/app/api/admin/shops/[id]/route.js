@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server'
+import { revalidateTag } from 'next/cache'
 import { supabaseAdmin } from '../../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../../lib/adminAuth'
 
@@ -45,6 +46,7 @@ export async function PATCH(request, { params }) {
     if (typeof body.value !== 'boolean') return NextResponse.json({ error: 'bad_value' }, { status: 400 })
     const { error } = await supabaseAdmin.from('shops').update({ is_active: body.value }).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    revalidateTag('storefront-shops', 'max')
     await audit('set_active', { value: body.value })
     return NextResponse.json({ ok: true })
   }
@@ -53,6 +55,11 @@ export async function PATCH(request, { params }) {
     const until = extendedExpiry(shop.expires_at)
     const { error } = await supabaseAdmin.from('shops').update({ expires_at: until }).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
+    const { error: subError } = await supabaseAdmin
+      .from('subscriptions')
+      .upsert({ shop_id: id, paid_until: until }, { onConflict: 'shop_id' })
+    if (subError) return NextResponse.json({ error: 'db' }, { status: 500 })
+    revalidateTag('storefront-shops', 'max')
     await audit('extend_30', { until })
     return NextResponse.json({ ok: true })
   }
@@ -77,6 +84,14 @@ export async function PATCH(request, { params }) {
     const { error } = await supabaseAdmin.from('shops').update(update).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
 
+    if (body.extend && update.expires_at) {
+      const { error: subError } = await supabaseAdmin
+        .from('subscriptions')
+        .upsert({ shop_id: id, paid_until: update.expires_at }, { onConflict: 'shop_id' })
+      if (subError) return NextResponse.json({ error: 'db' }, { status: 500 })
+    }
+
+    revalidateTag('storefront-shops', 'max')
     await audit('set_plan', { amount, method, reference, extended: !!body.extend })
     return NextResponse.json({ ok: true })
   }

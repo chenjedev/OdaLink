@@ -20,6 +20,7 @@ export default function ProductDetail({
   shopId,
   shopName,
   shopPhone,
+  acceptsOrders = true,
 }) {
   const router = useRouter();
   const [imageFailed, setImageFailed] = useState(false);
@@ -45,7 +46,7 @@ export default function ProductDetail({
   }, [product.id, product.name, shopId, shopSlug]);
 
   function addToCart() {
-    if (soldOut) return;
+    if (soldOut || !acceptsOrders) return;
     const key = `cart:${shopSlug}`;
 
     try {
@@ -116,12 +117,19 @@ export default function ProductDetail({
       <div className="pd-card">
         <div className="pd-topbar">
           <Link href={`/${shopSlug}`} className="pd-back">
-            ← {t("Back to shop", "Rudi dukani")}
+            {t("Back to shop", "Rudi dukani")}
           </Link>
           <button type="button" onClick={shareProduct} className="pd-share">
             {t("Share", "Shiriki")}
           </button>
         </div>
+
+        {!acceptsOrders && (
+          <div className="pd-alert" role="status">
+            <strong>{t("This store is not taking orders right now.", "Duka hili halipokei oda kwa sasa.")}</strong>
+            <span>{t("You can still browse products.", "Bado unaweza kutazama bidhaa.")}</span>
+          </div>
+        )}
 
         <div className="pd-media">
           {product.image_url && !imageFailed ? (
@@ -178,11 +186,13 @@ export default function ProductDetail({
               type="button"
               className="pd-add"
               onClick={addToCart}
-              disabled={soldOut}
+              disabled={soldOut || !acceptsOrders}
             >
-              {soldOut
-                ? t("Out of stock", "Bidhaa imeisha")
-                : t("Add to cart", "Weka kwenye kikapu")}
+              {!acceptsOrders
+                ? t("Orders unavailable", "Oda hazipokelewi")
+                : soldOut
+                  ? t("Out of stock", "Bidhaa imeisha")
+                  : t("Add to cart", "Weka kwenye kikapu")}
             </button>
           </div>
 
@@ -229,6 +239,7 @@ const styles = `
 .pd-add{flex:1;padding:12px;border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
 .pd-add:disabled{opacity:.5;cursor:not-allowed}
 .pd-notice{margin:10px 0 0;color:#0f766e;font-size:13px}
+        .pd-alert{display:grid;gap:4px;margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px}
 .pd-shop{margin-top:22px;padding-top:16px;border-top:1px solid #e2e8f0}
 .pd-shop p{margin:0;color:#94a3b8;font-size:12px}
 .pd-shop strong{display:block;margin-top:2px;font-size:15px}

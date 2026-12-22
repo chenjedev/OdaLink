@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
 import {
+  checkShopAcceptsOrders,
   createServerOrder,
   ensureIdempotencyKey,
   orderStatusHref,
@@ -71,26 +72,21 @@ export default function PaymentPage() {
           setCheckout(ensureIdempotencyKey({ ...checkoutData, cartTotal: verified.total }));
         }
 
-        const [methodsRes, acceptsRes] = await Promise.all([
+        const [methodsRes, accepts] = await Promise.all([
           supabase
             .from("shop_payment_methods")
             .select("id, shop_id, method, account_name, account_number, bank_name")
             .eq("shop_id", checkoutData.shopId)
             .eq("is_enabled", true)
             .order("created_at", { ascending: true }),
-          supabase.rpc("shop_accepts_orders", { p_shop: checkoutData.shopId }),
+          checkShopAcceptsOrders(checkoutData.shopId),
         ]);
 
         if (methodsRes.error) throw methodsRes.error;
         if (!active) return;
 
         setPaymentMethods(methodsRes.data || []);
-        if (acceptsRes.error) {
-          console.error("shop_accepts_orders failed:", acceptsRes.error.message);
-          setAcceptsOrders(true);
-        } else {
-          setAcceptsOrders(acceptsRes.data === true);
-        }
+        setAcceptsOrders(accepts);
       } catch (err) {
         console.error("Payment methods error:", err);
         if (active) {

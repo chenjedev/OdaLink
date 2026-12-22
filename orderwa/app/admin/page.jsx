@@ -29,6 +29,7 @@ const NAV = [
   { id: 'overview', icon: LayoutDashboard },
   { id: 'shops', icon: Store },
   { id: 'payments', icon: Wallet },
+  { id: 'subscription_payments', icon: CreditCard, label: 'Sub payments', href: '/dashboard/admin/subscription-payments' },
   { id: 'notifications', icon: Bell },
   { id: 'activity', icon: History },
   { id: 'links', icon: Link2 },
@@ -1051,8 +1052,10 @@ const CSS = `
 }
 .odl-plan-paid{background:rgba(16,185,129,.14)!important;border-color:rgba(52,211,153,.28)!important;color:#5ee0ad!important}
 .odl-plan-trial{background:rgba(245,158,11,.14)!important;border-color:rgba(251,191,36,.28)!important;color:#fcd34d!important}
+.odl-plan-lapsed{background:rgba(239,68,68,.12)!important;border-color:rgba(248,113,113,.28)!important;color:#fca5a5!important}
 .odl-root.odl-light .odl-plan-paid{background:#ecfdf5!important;border-color:#a7f3d0!important;color:#047857!important}
 .odl-root.odl-light .odl-plan-trial{background:#fffbeb!important;border-color:#fde68a!important;color:#b45309!important}
+.odl-root.odl-light .odl-plan-lapsed{background:#fef2f2!important;border-color:#fecaca!important;color:#b91c1c!important}
 
 /* Final black cleanup for every admin section */
 .odl-root.odl-dark,
@@ -1498,13 +1501,12 @@ function StatusBadge({ status }) {
   )
 }
 
-function PlanBadge({ plan }) {
+function PlanBadge({ plan, state, t }) {
   const paid = String(plan || '').toLowerCase() === 'paid'
-  return (
-    <span className={`odl-plan-badge ${paid ? 'odl-plan-paid' : 'odl-plan-trial'}`}>
-      {paid ? 'Paid' : 'Trial'}
-    </span>
-  )
+  const expired = String(state || '') === 'expired'
+  const label = paid ? t('plan_paid') : expired ? t('plan_expired') : t('plan_trial')
+  const cls = paid ? 'odl-plan-paid' : expired ? 'odl-plan-lapsed' : 'odl-plan-trial'
+  return <span className={`odl-plan-badge ${cls}`}>{label}</span>
 }
 
 function HealthBadge({ health, t }) {
@@ -1813,15 +1815,15 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, onToggleCollapse
             <button
               key={item.id}
               type="button"
-              title={t(`nav_${item.id}`)}
-              onClick={() => onSelect(item.id)}
+              title={item.label || t(`nav_${item.id}`)}
+              onClick={() => onSelect(item)}
               aria-current={active ? 'page' : undefined}
               className={`odl-tap flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                 active ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Icon size={18} />
-              <span className="odl-nav-label truncate">{t(`nav_${item.id}`)}</span>
+              <span className="odl-nav-label truncate">{item.label || t(`nav_${item.id}`)}</span>
               {item.id === 'notifications' && notifCount > 0 && (
                 <span className="odl-nav-badge ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">{notifCount}</span>
               )}
@@ -2363,8 +2365,14 @@ export default function AdminPage() {
     router.replace('/')
   }
 
-  function selectView(id) {
-    setView(id)
+  function selectView(itemOrId) {
+    const item = typeof itemOrId === 'string' ? { id: itemOrId } : itemOrId
+    if (item.href) {
+      setMenuOpen(false)
+      router.push(item.href)
+      return
+    }
+    setView(item.id)
     setMenuOpen(false)
     window.scrollTo({ top: 0 })
   }
@@ -2916,27 +2924,28 @@ export default function AdminPage() {
                   {/* Kadi za simu */}
                   <div className="divide-y divide-slate-100 md:hidden">
                     {visibleShops.map((shop, i) => (
-                      <article key={shop.id} className="odl-item odl-row space-y-3 p-4" style={{ ...stagger(i), backgroundColor: "#050505", borderColor: "#292929", color: "#f5f5f5" }}>
-                        <div className="flex items-start justify-between gap-3">
-                          <button type="button" onClick={() => openShop(shop)} className="flex min-w-0 items-center gap-3 text-left">
-                            <div className="min-w-0">
-                              <h3 className="truncate font-bold">{shopName(shop)}</h3>
-                              <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
-                              <p className="text-xs text-slate-400">{shop.phone || '-'}</p>
+                      <article key={shop.id} className="odl-item odl-row space-y-3 p-4" style={stagger(i)}>
+                        <button type="button" onClick={() => openShop(shop)} className="flex w-full items-start justify-between gap-3 text-left">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <h3 className="truncate font-bold text-slate-900">{shopName(shop)}</h3>
+                              <span className="shrink-0 text-slate-400">›</span>
                             </div>
-                          </button>
+                            <p className="truncate text-xs text-slate-500">{shop.owner_email || '-'}</p>
+                            <p className="truncate text-xs text-slate-400">{shop.phone || '-'}</p>
+                          </div>
                           <StatusBadge status={shop.status} />
-                        </div>
+                        </button>
                         <div className="flex flex-wrap items-center gap-2">
+                          <PlanBadge plan={shop.plan} state={shop.subscription_state} t={t} />
                           <HealthBadge health={shop.health} t={t} />
                           <span className="text-xs text-slate-400">{lastText(shop)}</span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
-                          <div><p className="text-slate-400">{t('m_orders')}</p><p className="mt-1 font-bold">{shop.orders_count}</p></div>
-                          <div><p className="text-slate-400">{t('m_plan')}</p><p className="mt-1"><PlanBadge plan={shop.plan} /></p></div>
-                          <div><p className="text-slate-400">{t('m_expiry')}</p><p className="mt-1 font-bold">{shop.dateText}</p></div>
+                        <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                          <div><p className="text-slate-400">{t('m_orders')}</p><p className="mt-1 text-sm font-bold text-slate-900">{shop.orders_count}</p></div>
+                          <div><p className="text-slate-400">{t('m_expiry')}</p><p className="mt-1 text-sm font-bold text-slate-900">{shop.dateText}</p></div>
+                          <div><p className="text-slate-400">{t('th_status')}</p><p className={`mt-1 text-sm font-bold ${shop.expiry.expired ? 'text-red-600' : shop.status.type === 'expiring' ? 'text-amber-600' : 'text-emerald-700'}`}>{shop.expiry.label}</p></div>
                         </div>
-                        <p className="text-xs text-slate-500">{shop.expiry.label}</p>
                         <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
                       </article>
                     ))}
@@ -2954,15 +2963,14 @@ export default function AdminPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {visibleShops.map((shop, i) => (
-                          <tr key={shop.id} className="odl-item odl-row hover:bg-slate-50/70" style={stagger(i)}>
+                          <tr key={shop.id} className="odl-item odl-row cursor-pointer hover:bg-slate-50/70" style={stagger(i)} onClick={() => openShop(shop)}>
                             <td className="px-4 py-4">
-                              <button type="button" onClick={() => openShop(shop)} className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-
+                              <div className="flex items-center gap-3 text-left">
                                 <div>
                                   <p className="whitespace-nowrap text-sm font-semibold">{shopName(shop)}</p>
-                                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} · {t(`h_${shop.health}`)}</p>
+                                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">/{shop.slug} • {t(`h_${shop.health}`)}</p>
                                 </div>
-                              </button>
+                              </div>
                             </td>
                             <td className="max-w-52 px-4 py-4">
                               <p className="truncate text-xs font-medium text-slate-700">{shop.owner_email || '-'}</p>
@@ -2971,7 +2979,7 @@ export default function AdminPage() {
                             <td className="px-4 py-4">
                               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{shop.orders_count}</span>
                             </td>
-                            <td className="px-4 py-4"><PlanBadge plan={shop.plan} /></td>
+                            <td className="px-4 py-4"><PlanBadge plan={shop.plan} state={shop.subscription_state} t={t} /></td>
                             <td className="px-4 py-4">
                               <p className={`whitespace-nowrap text-xs font-semibold ${shop.expiry.expired ? 'text-red-600' : shop.status.type === 'expiring' ? 'text-amber-600' : 'text-slate-700'}`}>
                                 {shop.dateText}
@@ -2979,7 +2987,7 @@ export default function AdminPage() {
                               <p className="mt-0.5 whitespace-nowrap text-[11px] text-slate-400">{shop.expiry.label}</p>
                             </td>
                             <td className="px-4 py-4"><StatusBadge status={shop.status} /></td>
-                            <td className="px-4 py-4">
+                            <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                               <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
                             </td>
                           </tr>
@@ -3484,7 +3492,11 @@ export default function AdminPage() {
                 </div>
                 <div className="odl-drawer-stat">
                   <p>{t('d_plan')}</p>
-                  <strong>{drawerShop.plan} · {drawerShop.expiry.label}</strong>
+                  <strong>
+                    {(drawerShop.subscription_state === 'active' ? t('plan_paid') : drawerShop.subscription_state === 'expired' ? t('plan_expired') : t('plan_trial'))}
+                    {' • '}
+                    {drawerShop.expiry.label}
+                  </strong>
                 </div>
               </div>
               <div className="odl-drawer-joined">
@@ -3542,8 +3554,11 @@ export default function AdminPage() {
                     {detail.payments.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-xs">
                         <div className="min-w-0">
-                          <p className="font-semibold">{fmtDateTime(p.paid_at, lang)}</p>
-                          <p className="truncate text-slate-400">{t(`pm_${p.method}`)}{p.reference ? ` · ${p.reference}` : ''}</p>
+                          <p className="font-semibold">{fmtDateTime(p.paid_at || p.created_at, lang)}</p>
+                          <p className="truncate text-slate-400">
+                            {p.source === 'subscription' ? 'Subscription' : t(`pm_${p.method}`)}
+                            {p.reference ? ` • ${p.reference}` : ''}
+                          </p>
                         </div>
                         <p className="shrink-0 font-bold text-emerald-700">{fmtMoney(p.amount)}</p>
                       </li>

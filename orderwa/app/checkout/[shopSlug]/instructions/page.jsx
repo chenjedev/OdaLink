@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
 import {
+  checkShopAcceptsOrders,
   createServerOrder,
   ensureIdempotencyKey,
   orderStatusHref,
@@ -163,13 +164,8 @@ export default function InstructionsPage() {
         if (paymentError) throw paymentError;
         if (!active) return;
 
-        const { data: acceptsData, error: acceptsError } = await supabase.rpc("shop_accepts_orders", { p_shop: data.shopId });
-        if (acceptsError) {
-          console.error("shop_accepts_orders failed:", acceptsError.message);
-          if (active) setAcceptsOrders(true);
-        } else if (active) {
-          setAcceptsOrders(acceptsData === true);
-        }
+        const shopAcceptsOrders = await checkShopAcceptsOrders(data.shopId);
+        if (active) setAcceptsOrders(shopAcceptsOrders);
 
         if (!method) {
           setError("Payment method not available. Please choose another.");

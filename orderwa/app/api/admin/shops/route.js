@@ -20,6 +20,22 @@ export async function GET(request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
+  const shopIds = (shops || []).map((s) => s.id)
+  const [{ data: subs }, { data: subPayments }] = shopIds.length
+    ? await Promise.all([
+        adminDb.from('subscriptions').select('shop_id, paid_until').in('shop_id', shopIds),
+        adminDb.from('subscription_payments').select('shop_id, status').in('shop_id', shopIds),
+      ])
+    : [{ data: [] }, { data: [] }]
+  const subMap = new Map((subs || []).map((s) => [s.shop_id, s.paid_until]))
+  const subCountMap = new Map()
+  for (const row of subs || []) {
+    if (row?.shop_id) subCountMap.set(row.shop_id, (subCountMap.get(row.shop_id) || 0) + 1)
+  }
+  for (const row of subPayments || []) {
+    if (row?.shop_id) subCountMap.set(row.shop_id, (subCountMap.get(row.shop_id) || 0) + 1)
+  }
+
   // Idadi ya oda kwa kila duka. Inatosha kwa wauzaji wa kwanza;
   // baadaye tubadilishe iwe SQL view/count.
   const { data: orders } = await adminDb.from('orders').select('shop_id')
@@ -39,10 +55,21 @@ export async function GET(request) {
   }
 
   return NextResponse.json({
-    shops: shops.map((s) => ({
-      ...s,
-      orders_count: counts[s.id] || 0,
-      owner_email: emails[s.owner_id] || null,
-    })),
+    shops: shops.map((s) => {
+      const paidUntil = subMap.get(s.id) || null
+      const nowTs = Date.now()
+      const hasSubRecord = (subCountMap.get(s.id) || 0) > 0
+      const paidActive = paidUntil ? new Date(paidUntil).getTime() > nowTs : false
+      const subscriptionState = paidActive ? 'active' : hasSubRecord ? 'expired' : 'trial'
+      return {
+        ...s,
+        plan: paidActive ? 'paid' : 'trial',
+        subscription_state: subscriptionState,
+        paid_until: paidUntil,
+        expires_at: paidUntil || s.expires_at,
+        orders_count: counts[s.id] || 0,
+        owner_email: emails[s.owner_id] || null,
+      }
+    }),
   })
 }

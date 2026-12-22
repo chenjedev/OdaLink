@@ -44,7 +44,7 @@ function formatTzs(amount: number) {
   return `TZS ${new Intl.NumberFormat("en-US").format(amount)}`;
 }
 
-export default function SubscriptionPanel({ shopId, shopName }: { shopId: string; shopName: string }) {
+export default function SubscriptionPanel({ shopId, shopName, disabled = false }: { shopId: string; shopName: string; disabled?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -194,21 +194,23 @@ export default function SubscriptionPanel({ shopId, shopName }: { shopId: string
       <section className="dashboard-panel">
         <p className="dashboard-section-kicker">SUBSCRIPTION STATUS</p>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-          {isActive ? (
-            <CheckCircle2 size={22} color="#0f766e" />
-          ) : (
+          {disabled || !isActive ? (
             <AlertCircle size={22} color="#dc2626" />
+          ) : (
+            <CheckCircle2 size={22} color="#0f766e" />
           )}
           <div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: 18, color: isActive ? "#0f766e" : "#dc2626" }}>
-              {isActive ? "Active" : "Expired"}
+            <p style={{ margin: 0, fontWeight: 700, fontSize: 18, color: disabled || !isActive ? "#dc2626" : "#0f766e" }}>
+              {disabled ? "Disabled" : isActive ? "Active" : "Expired"}
             </p>
             <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 14 }}>
-              {isActive && paidUntil
-                ? `Your subscription is active until ${formatDate(paidUntil.toISOString())}.`
-                : paidUntil
-                  ? `Your subscription expired on ${formatDate(paidUntil.toISOString())}.`
-                  : "No active subscription. Please pay to activate your account."}
+              {disabled
+                ? "Your shop is disabled by an administrator. Customers cannot place orders until it is re-enabled."
+                : isActive && paidUntil
+                  ? `Your subscription is active until ${formatDate(paidUntil.toISOString())}.`
+                  : paidUntil
+                    ? `Your subscription expired on ${formatDate(paidUntil.toISOString())}.`
+                    : "No active subscription. Please pay to activate your account."}
             </p>
           </div>
         </div>
