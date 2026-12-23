@@ -12,6 +12,7 @@ function addDays(base, days) {
   return d.toISOString()
 }
 
+// List the latest subscription payments for the admin page
 export async function GET(request) {
   const admin = await requireAdmin(request)
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
@@ -37,6 +38,7 @@ export async function GET(request) {
     if (!subsRes.error) subs = subsRes.data || []
   }
 
+  // Find the email of each shop owner
   const emails = {}
   const ownerIds = Array.from(new Set(shops.map((s) => s.owner_id).filter(Boolean)))
   if (ownerIds.length > 0) {
@@ -62,6 +64,7 @@ export async function GET(request) {
   return NextResponse.json({ payments })
 }
 
+// Approve or reject one payment
 export async function PUT(request) {
   const admin = await requireAdmin(request)
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
@@ -80,59 +83,63 @@ export async function PUT(request) {
     return NextResponse.json({ error: 'Invalid decision' }, { status: 400 })
   }
 
-  const { data: payment, error: loadError } = await adminDb
-    .from('subscription_payments')
-    .select('id, shop_id, amount, transaction_id, status')
-    .eq('id', id)
-    .maybeSingle()
-
-  if (loadError) return NextResponse.json({ error: loadError.message }, { status: 500 })
-  if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
-  if (payment.status === 'approved' || payment.status === 'rejected') {
-    return NextResponse.json({ error: 'This payment was already reviewed' }, { status: 400 })
-  }
-
   const status = decision === 'approve' ? 'approved' : 'rejected'
+
+  // Change the status only if it is still pending.
+  // This stops a double click from adding 60 days.
   const { data: updated, error: updateError } = await adminDb
     .from('subscription_payments')
     .update({ status })
     .eq('id', id)
+    .eq('status', 'pending')
     .select('id, shop_id, amount, transaction_id, status, created_at')
     .maybeSingle()
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
+  if (!updated) {
+    return NextResponse.json({ error: 'Payment not found or already reviewed' }, { status: 400 })
+  }
+
+  // If adding the days fails, set the payment back to pending so it can be retried
+  async function fail(message) {
+    await adminDb.from('subscription_payments').update({ status: 'pending' }).eq('id', id)
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 
   if (decision === 'approve') {
-    const { data: existing } = await adminDb
-      .from('subscriptions')
-      .select('shop_id, paid_until')
-      .eq('shop_id', payment.shop_id)
-      .maybeSingle()
+    const [subRes, shopRes] = await Promise.all([
+      adminDb.from('subscriptions').select('paid_until').eq('shop_id', updated.shop_id).maybeSingle(),
+      adminDb.from('shops').select('expires_at').eq('id', updated.shop_id).single(),
+    ])
+    if (subRes.error) return fail(subRes.error.message)
+    if (shopRes.error) return fail(shopRes.error.message)
 
-    const base = existing?.paid_until && new Date(existing.paid_until).getTime() > Date.now()
-      ? existing.paid_until
-      : new Date().toISOString()
+    // Start from the latest of: today, paid_until, expires_at
+    const base = Math.max(
+      Date.now(),
+      new Date(subRes.data?.paid_until || 0).getTime(),
+      new Date(shopRes.data.expires_at || 0).getTime()
+    )
     const paidUntil = addDays(base, SUBSCRIPTION_DAYS)
 
     const { error: subError } = await adminDb
       .from('subscriptions')
-      .upsert({ shop_id: payment.shop_id, paid_until: paidUntil }, { onConflict: 'shop_id' })
-
-    if (subError) return NextResponse.json({ error: subError.message }, { status: 500 })
+      .upsert({ shop_id: updated.shop_id, paid_until: paidUntil }, { onConflict: 'shop_id' })
+    if (subError) return fail(subError.message)
 
     const { error: shopError } = await adminDb
       .from('shops')
       .update({ plan: 'paid', expires_at: paidUntil })
-      .eq('id', payment.shop_id)
+      .eq('id', updated.shop_id)
+    if (shopError) return fail(shopError.message)
 
-    if (shopError) return NextResponse.json({ error: shopError.message }, { status: 500 })
     revalidateTag('storefront-shops', 'max')
   }
 
   const { data: sub } = await adminDb
     .from('subscriptions')
     .select('paid_until')
-    .eq('shop_id', payment.shop_id)
+    .eq('shop_id', updated.shop_id)
     .maybeSingle()
 
   return NextResponse.json({ payment: updated, paid_until: sub?.paid_until ?? null })

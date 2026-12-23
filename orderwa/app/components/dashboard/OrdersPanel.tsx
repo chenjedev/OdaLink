@@ -460,23 +460,6 @@ export default function OrdersPanel({
                     </button>
                   )}
                 </div>
-                <select
-                  className="op-select"
-                  value={o.status}
-                  disabled={o.status === "cancelled" || updatingId === o.id}
-                  onChange={(e) =>
-                    void handleStatusChange(o.id, e.target.value)
-                  }
-                  aria-label={t("Change order status", "Badilisha hali ya oda")}
-                >
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {updatingId === o.id
-                        ? t("Updating...", "Inasasisha...")
-                        : statusLabel(s)}
-                    </option>
-                  ))}
-                </select>
                 <ChevronDown
                   size={18}
                   className={`op-chevron${open ? " is-open" : ""}`}
@@ -503,6 +486,22 @@ export default function OrdersPanel({
                     <span>{t("Phone", "Simu")}</span>
                     <strong>{o.customer_phone || "—"}</strong>
                   </div>
+                </div>
+                <div className="op-status-row">
+                  <span>{t("Change status", "Badilisha hali")}</span>
+                  <select
+                    className="op-select"
+                    value={o.status}
+                    disabled={o.status === "cancelled" || updatingId === o.id}
+                    onChange={(e) => void handleStatusChange(o.id, e.target.value)}
+                    aria-label={t("Change order status", "Badilisha hali ya oda")}
+                  >
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {statusLabel(s)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
