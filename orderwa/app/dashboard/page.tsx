@@ -23,6 +23,7 @@ import {
   Copy,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { isShopOpen } from "@/lib/shopAvailability";
 
 // CHANGE 1: Shop now has phone (the WhatsApp number)
 type Shop = {
@@ -145,7 +146,7 @@ export default function DashboardPage() {
   // as soon as setShop() receives the saved details.
   const needsSetup =
     !!shop && (!shop.name?.trim() || !shop.phone?.trim());
-  const shopDisabled = !!shop && shop.is_active === false;
+  const shopDisabled = !!shop && !isShopOpen(shop);
 
   useEffect(() => {
     function applyUrlState() {

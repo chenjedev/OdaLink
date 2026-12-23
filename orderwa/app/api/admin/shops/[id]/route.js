@@ -2,17 +2,21 @@
 import { revalidateTag } from 'next/cache'
 import { supabaseAdmin } from '../../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../../lib/adminAuth'
+import { isShopClosed } from '../../../../../lib/shopAvailability'
 
-const DAY = 86400000
+const DAY = 86400000 // milliseconds in one day
 const METHODS = ['lipa_namba', 'cash', 'other']
 
-function extendedExpiry(current) {
-  const cur = current ? new Date(current).getTime() : 0
-  const base = Number.isFinite(cur) ? Math.max(Date.now(), cur) : Date.now()
+// Returns a date 30 days after the latest of: now, or any of the given dates.
+// This way a shop never loses days it already has.
+function extendedExpiry(...dates) {
+  const times = dates.map((d) => (d ? new Date(d).getTime() : 0))
+  const base = Math.max(Date.now(), ...times)
   return new Date(base + 30 * DAY).toISOString()
 }
 
 export async function PATCH(request, { params }) {
+  // Only admins may use this route
   const admin = await requireAdmin(request)
   if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
@@ -32,9 +36,19 @@ export async function PATCH(request, { params }) {
 
   if (shopError || !shop) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
+  // Read the current paid_until so extensions can start from it
+  const { data: sub, error: subReadError } = await supabaseAdmin
+    .from('subscriptions')
+    .select('paid_until')
+    .eq('shop_id', id)
+    .maybeSingle()
+
+  if (subReadError) return NextResponse.json({ error: 'db' }, { status: 500 })
+
   const adminEmail = admin.email
   const name = shop.name || shop.slug
 
+  // Keeps a record of what each admin did
   async function audit(action, details = {}) {
     const { error } = await supabaseAdmin
       .from('admin_audit')
@@ -42,8 +56,12 @@ export async function PATCH(request, { params }) {
     if (error) console.error('audit failed', error.message)
   }
 
+  // Enable or disable a shop
   if (body.action === 'set_active') {
     if (typeof body.value !== 'boolean') return NextResponse.json({ error: 'bad_value' }, { status: 400 })
+    if (body.value && isShopClosed({ ...shop, is_active: true })) {
+      return NextResponse.json({ error: 'shop_expired' }, { status: 400 })
+    }
     const { error } = await supabaseAdmin.from('shops').update({ is_active: body.value }).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
     revalidateTag('storefront-shops', 'max')
@@ -51,19 +69,24 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ ok: true })
   }
 
+  // Manually add 30 days
   if (body.action === 'extend_30') {
-    const until = extendedExpiry(shop.expires_at)
+    const until = extendedExpiry(shop.expires_at, sub?.paid_until)
+
+    // Keep shops.expires_at and subscriptions.paid_until the same
     const { error } = await supabaseAdmin.from('shops').update({ expires_at: until }).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
     const { error: subError } = await supabaseAdmin
       .from('subscriptions')
       .upsert({ shop_id: id, paid_until: until }, { onConflict: 'shop_id' })
     if (subError) return NextResponse.json({ error: 'db' }, { status: 500 })
+
     revalidateTag('storefront-shops', 'max')
     await audit('extend_30', { until })
     return NextResponse.json({ ok: true })
   }
 
+  // Record a payment taken by the admin and mark the shop as paid
   if (body.action === 'set_plan') {
     const amount = Math.round(Number(body.amount))
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
@@ -72,19 +95,19 @@ export async function PATCH(request, { params }) {
     const method = METHODS.includes(body.method) ? body.method : 'other'
     const reference = String(body.reference || '').trim().slice(0, 60) || null
 
-    // 1) kumbukumbu ya malipo kwanza (ushahidi)
+    // 1) Save the payment first, as proof
     const { error: payError } = await supabaseAdmin
       .from('payments')
       .insert({ shop_id: shop.id, amount, method, reference, recorded_by: adminEmail })
     if (payError) return NextResponse.json({ error: 'db' }, { status: 500 })
 
-    // 2) kisha plan (na siku 30 kama ulichagua)
+    // 2) Then update the plan (plus 30 days if the admin chose to extend)
     const update = { plan: 'paid' }
-    if (body.extend) update.expires_at = extendedExpiry(shop.expires_at)
+    if (body.extend) update.expires_at = extendedExpiry(shop.expires_at, sub?.paid_until)
     const { error } = await supabaseAdmin.from('shops').update(update).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
 
-    if (body.extend && update.expires_at) {
+    if (update.expires_at) {
       const { error: subError } = await supabaseAdmin
         .from('subscriptions')
         .upsert({ shop_id: id, paid_until: update.expires_at }, { onConflict: 'shop_id' })
@@ -96,6 +119,7 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ ok: true })
   }
 
+  // Add a private note about the shop
   if (body.action === 'add_note') {
     const text = String(body.body || '').trim().slice(0, 500)
     if (!text) return NextResponse.json({ error: 'empty' }, { status: 400 })
@@ -109,4 +133,3 @@ export async function PATCH(request, { params }) {
 
   return NextResponse.json({ error: 'unknown_action' }, { status: 400 })
 }
-

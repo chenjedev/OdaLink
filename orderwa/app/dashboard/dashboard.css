@@ -834,6 +834,21 @@ button.ov-stat {
   color: #fff;
 }
 
+.op-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.op-status-row span {
+  color: #64748b;
+  font-size: 13px;
+}
+
 .op-select {
   flex: none;
   width: 140px;
