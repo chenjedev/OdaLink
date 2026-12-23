@@ -53,6 +53,9 @@ export default function NewOrderForm({
 }) {
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
+  const [fulfillmentType, setFulfillmentType] = useState<"pickup" | "delivery">("pickup");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
   const [rows, setRows] = useState<Row[]>(() => [
     { key: nextKey++, productId: "", quantity: "1" },
   ]);
@@ -125,6 +128,16 @@ export default function NewOrderForm({
       return;
     }
 
+    const location = deliveryLocation.trim();
+    if (fulfillmentType === "delivery" && location.length < 2) {
+      setError("Enter the delivery location.");
+      return;
+    }
+    if (customerNote.trim().length > 500) {
+      setError("Additional notes are too long.");
+      return;
+    }
+
     const byId = new Map(
       products.map((product) => [String(product.id), product])
     );
@@ -182,6 +195,9 @@ export default function NewOrderForm({
       p_customer_phone: digits,
       p_items: items,
       p_idempotency_key: idempotencyKey,
+      p_fulfillment_type: fulfillmentType,
+      p_delivery_location: fulfillmentType === "delivery" ? location : null,
+      p_customer_note: customerNote.trim() || null,
     });
 
     setSaving(false);
@@ -243,6 +259,27 @@ export default function NewOrderForm({
               inputMode="tel"
               required
             />
+          </div>
+
+          <div className="no-field">
+            <span className="no-label">Delivery option</span>
+            <div className="no-radios">
+              <label className="no-radio"><input type="radio" name="fulfillmentType" value="pickup" checked={fulfillmentType === "pickup"} onChange={() => setFulfillmentType("pickup")} /> <span>I&apos;ll pick it up</span></label>
+              <label className="no-radio"><input type="radio" name="fulfillmentType" value="delivery" checked={fulfillmentType === "delivery"} onChange={() => setFulfillmentType("delivery")} /> <span>Deliver to me</span></label>
+            </div>
+          </div>
+
+          {fulfillmentType === "delivery" && (
+            <div className="no-field">
+              <label htmlFor="no-location">Where are you located?</label>
+              <input id="no-location" type="text" value={deliveryLocation} onChange={(event) => setDeliveryLocation(event.target.value)} placeholder="e.g. Sinza, near Sam Nujoma Rd" maxLength={200} required />
+              <p className="no-help">Delivery cost is agreed with the seller.</p>
+            </div>
+          )}
+
+          <div className="no-field">
+            <label htmlFor="no-note">Additional notes (optional)</label>
+            <textarea id="no-note" className="no-textarea" value={customerNote} onChange={(event) => setCustomerNote(event.target.value)} placeholder="Anything else the seller should know?" maxLength={500} rows={3} />
           </div>
 
           <div className="no-items-head">
@@ -379,7 +416,7 @@ const styles = `
   cursor: pointer;
 }
 .no-field { margin-bottom: 16px; }
-.no-field label {
+.no-field label, .no-label {
   display: block;
   margin-bottom: 6px;
   font-size: 14px;
@@ -397,7 +434,12 @@ const styles = `
   color: #0f172a;
   outline: none;
 }
-.no-field input:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15); }
+.no-field input:focus, .no-textarea:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15); outline: none; }
+.no-radios { display: grid; gap: 8px; }
+.no-radio { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #0f172a; cursor: pointer; }
+.no-radio input { width: 16px; height: 16px; }
+.no-help { margin: 6px 0 0; font-size: 12px; color: #64748b; line-height: 1.4; }
+.no-textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 15px; color: #0f172a; resize: vertical; font-family: inherit; }
 .no-items-head {
   display: flex;
   align-items: center;

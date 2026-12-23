@@ -28,6 +28,9 @@ export async function createServerOrder(checkout, payment = {}) {
       paymentMethod: payment.method || "",
       paymentReference: payment.reference || "",
       paymentNote: payment.note || "",
+      fulfillmentType: checkout.fulfillmentType || "pickup",
+      deliveryLocation: checkout.deliveryLocation || "",
+      customerNote: checkout.customerNote || "",
     }),
   });
 
