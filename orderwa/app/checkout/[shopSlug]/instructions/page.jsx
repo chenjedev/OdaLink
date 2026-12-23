@@ -278,6 +278,9 @@ export default function InstructionsPage() {
 
       const sms = confirmation.trim();
       const orderManageUrl = `${window.location.origin}/dashboard?tab=orders&q=${encodeURIComponent(order.order_id)}`;
+      const fulfillment = checkout.fulfillmentType === "delivery" ? "Delivery" : "Pickup";
+      const deliveryLocation = (checkout.deliveryLocation || "").trim();
+      const customerNote = (checkout.customerNote || "").trim();
 
       const message = [
         `Habari ${checkout.shopName || ""}, nimelipa kupitia ${paymentLabel}.`,
@@ -286,6 +289,9 @@ export default function InstructionsPage() {
         `Simamia oda hii hapa: ${orderManageUrl}`,
         `Jina: ${checkout.name.trim()}`,
         `Simu ya mteja: ${checkout.phone.trim()}`,
+        `Fulfillment: ${fulfillment}`,
+        ...(checkout.fulfillmentType === "delivery" ? [`Delivery location: ${deliveryLocation || "-"}`] : []),
+        ...(customerNote ? [`Customer note: ${customerNote}`] : []),
         "",
         "Bidhaa:",
         ...itemLines,

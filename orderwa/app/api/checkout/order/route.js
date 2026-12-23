@@ -54,6 +54,9 @@ export async function POST(request) {
   const paymentMethod = readString(body?.paymentMethod, 60)
   const paymentReference = readString(body?.paymentReference, 120)
   const paymentNote = readString(body?.paymentNote, 2000)
+  const fulfillmentType = readString(body?.fulfillmentType, 20).toLowerCase() || 'pickup'
+  const deliveryLocation = readString(body?.deliveryLocation, 200)
+  const customerNote = readString(body?.customerNote, 500)
   const items = normalizeItems(body?.items ?? body?.cart)
 
   if (!isUuid(shopId)) return errorResponse('Invalid shop.')
@@ -61,6 +64,12 @@ export async function POST(request) {
   if (phone.replace(/\D/g, '').length < 9) return errorResponse('Please enter a valid phone number.')
   if (!items) return errorResponse('Your cart is invalid.')
   if (idempotencyKey.length < 8) return errorResponse('Invalid order reference.')
+  if (!['pickup', 'delivery'].includes(fulfillmentType)) {
+    return errorResponse('Please choose pickup or delivery.')
+  }
+  if (fulfillmentType === 'delivery' && deliveryLocation.length < 2) {
+    return errorResponse('Please enter your delivery location.')
+  }
 
   const { data, error } = await supabaseAdmin.rpc('place_order', {
     p_shop_id: shopId,
@@ -71,6 +80,9 @@ export async function POST(request) {
     p_payment_method: paymentMethod || null,
     p_payment_reference: paymentReference || null,
     p_payment_note: paymentNote || null,
+    p_fulfillment_type: fulfillmentType,
+    p_delivery_location: fulfillmentType === 'delivery' ? deliveryLocation : null,
+    p_customer_note: customerNote || null,
   })
 
   if (error) {

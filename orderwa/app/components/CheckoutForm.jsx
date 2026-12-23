@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,9 @@ function CheckoutForm({
 
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
+  const [fulfillmentType, setFulfillmentType] = useState("pickup");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,6 +60,11 @@ function CheckoutForm({
       return;
     }
 
+    if (fulfillmentType === "delivery" && deliveryLocation.trim().length < 2) {
+      setError("Please enter your delivery location.");
+      return;
+    }
+
     if (!cart || cart.length === 0) {
       setError(t("Your cart is empty.", "Kikapu chako hakina bidhaa."));
       return;
@@ -85,6 +93,9 @@ function CheckoutForm({
         shopSlug,
         name: name.trim(),
         phone: phone.trim(),
+        fulfillmentType,
+        deliveryLocation: fulfillmentType === "delivery" ? deliveryLocation.trim().slice(0, 200) : "",
+        customerNote: customerNote.trim().slice(0, 500),
         cart,
         cartTotal,
         lang,
@@ -92,7 +103,7 @@ function CheckoutForm({
       };
 
       sessionStorage.setItem("odLinkCheckout", JSON.stringify(checkoutData));
-      trackEvent(shopId, "checkout_start", null, {items: cart.length});
+      trackEvent(shopId, "checkout_start", null, { items: cart.length });
       router.push(`/checkout/${encodeURIComponent(shopSlug)}/payment`);
     } catch (err) {
       console.error("Checkout navigation error:", err);
@@ -115,6 +126,7 @@ function CheckoutForm({
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="name"
+          maxLength={120}
           required
         />
 
@@ -127,14 +139,94 @@ function CheckoutForm({
           required
         />
 
+        <div style={{ marginTop: 10 }}>
+          <p style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "#334155" }}>
+            Delivery option
+          </p>
+          <div style={{ display: "grid", gap: 8 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#0f172a" }}>
+              <input
+                type="radio"
+                name="fulfillmentType"
+                value="pickup"
+                checked={fulfillmentType === "pickup"}
+                onChange={() => setFulfillmentType("pickup")}
+              />
+              <span>I&apos;ll pick it up</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#0f172a" }}>
+              <input
+                type="radio"
+                name="fulfillmentType"
+                value="delivery"
+                checked={fulfillmentType === "delivery"}
+                onChange={() => setFulfillmentType("delivery")}
+              />
+              <span>Deliver to me</span>
+            </label>
+          </div>
+        </div>
+
+        {fulfillmentType === "delivery" && (
+          <div style={{ marginTop: 10 }}>
+            <label
+              htmlFor="delivery-location"
+              style={{ display: "block", marginBottom: 6, fontSize: 14, fontWeight: 600, color: "#334155" }}
+            >
+              Where are you located?
+            </label>
+            <input
+              id="delivery-location"
+              type="text"
+              placeholder="e.g. Sinza, near Sam Nujoma Rd"
+              value={deliveryLocation}
+              onChange={(event) => setDeliveryLocation(event.target.value)}
+              maxLength={200}
+              required
+            />
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: "#64748b", lineHeight: 1.4 }}>
+              Delivery cost is agreed with the seller.
+            </p>
+          </div>
+        )}
+
+        <div style={{ marginTop: 10 }}>
+          <label
+            htmlFor="customer-note"
+            style={{ display: "block", marginBottom: 6, fontSize: 14, fontWeight: 600, color: "#334155" }}
+          >
+            Additional notes (optional)
+          </label>
+          <textarea
+            id="customer-note"
+            placeholder="Anything else the seller should know?"
+            value={customerNote}
+            onChange={(event) => setCustomerNote(event.target.value)}
+            maxLength={500}
+            rows={3}
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "10px 12px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 10,
+              fontSize: 14,
+              color: "#0f172a",
+              background: "#fff",
+              resize: "vertical",
+              fontFamily: "inherit",
+            }}
+          />
+        </div>
+
         {error && (
-          <p role="alert" style={{ color: "#dc2626" }}>
+          <p role="alert" style={{ color: "#dc2626", marginTop: 10 }}>
             {error}
           </p>
         )}
 
         {!acceptsOrders && (
-          <p role="status" style={{ color: "#b45309" }}>
+          <p role="status" style={{ color: "#b45309", marginTop: 10 }}>
             {t(
               "This store is not taking orders right now.",
               "Duka hili halipokei oda kwa sasa."
@@ -149,8 +241,10 @@ function CheckoutForm({
             loading ||
             !name.trim() ||
             phone.trim().length < 10 ||
+            (fulfillmentType === "delivery" && deliveryLocation.trim().length < 2) ||
             !cart?.length
           }
+          style={{ marginTop: 12 }}
         >
           {loading
             ? t("Opening checkout...", "Inafungua checkout...")

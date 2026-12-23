@@ -33,6 +33,9 @@ export type Order = {
   payment_proof_note?: string;
   status_history?: Array<{ status?: string; at?: string; actor?: string }>;
   created_at: string;
+  fulfillment_type?: string;
+  delivery_location?: string | null;
+  customer_note?: string | null;
 };
 
 type PaymentProof = {
@@ -379,6 +382,9 @@ export default function OrdersPanel({
           openId === o.id || (!openId && deepLinkedOrder?.id === o.id);
         const customer = niceName(o.customer_name);
         const paymentStatus = (o.payment_status || "unpaid").toLowerCase();
+        const fulfillment = (o.fulfillment_type || "pickup").toLowerCase();
+        const deliveryLocation = (o.delivery_location || "").trim();
+        const customerNote = (o.customer_note || "").trim();
         const greeting = t(
           `Hello ${customer}, this is about your order #${o.id}.`,
           `Habari ${customer}, kuhusu oda yako #${o.id}.`
@@ -411,6 +417,10 @@ export default function OrdersPanel({
                 </div>
                 <div className="op-row-sub">
                   {itemsSummary(o.items) || "—"}
+                </div>
+                <div className="op-row-fulfill">
+                  {fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Pickup", "Pickup")}
+                  {fulfillment === "delivery" && deliveryLocation ? ` · ${deliveryLocation}` : ""}
                 </div>
                 <div className="op-row-meta">
                   <strong>{Number(o.total).toLocaleString()} TZS</strong>
@@ -485,6 +495,18 @@ export default function OrdersPanel({
                   <div>
                     <span>{t("Phone", "Simu")}</span>
                     <strong>{o.customer_phone || "—"}</strong>
+                  </div>
+                  <div>
+                    <span>{t("Fulfillment", "Fulfillment")}</span>
+                    <strong>{fulfillment === "delivery" ? t("Deliver to customer", "Deliver to customer") : t("Customer pickup", "Customer pickup")}</strong>
+                  </div>
+                  <div>
+                    <span>{t("Delivery location", "Delivery location")}</span>
+                    <strong>{fulfillment === "delivery" ? (deliveryLocation || "—") : "—"}</strong>
+                  </div>
+                  <div className="op-detail-note">
+                    <span>{t("Customer note", "Customer note")}</span>
+                    <strong>{customerNote || "—"}</strong>
                   </div>
                 </div>
                 <div className="op-status-row">
