@@ -23,7 +23,6 @@ import {
   Copy,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { isShopOpen } from "@/lib/shopAvailability";
 
 // CHANGE 1: Shop now has phone (the WhatsApp number)
 type Shop = {
@@ -146,7 +145,7 @@ export default function DashboardPage() {
   // as soon as setShop() receives the saved details.
   const needsSetup =
     !!shop && (!shop.name?.trim() || !shop.phone?.trim());
-  const shopDisabled = !!shop && !isShopOpen(shop);
+  const shopDisabled = !!shop && shop.is_active === false;
 
   useEffect(() => {
     function applyUrlState() {
@@ -516,10 +515,7 @@ export default function DashboardPage() {
 
   const pageDescription: Record<DashboardTab, string> = {
     overview: "",
-    orders: t(
-      "Review orders and keep customers updated.",
-      "Angalia oda na sasisha wateja."
-    ),
+    orders: "",
     products: t(
       "Manage products, photos and stock.",
       "Dhibiti bidhaa, picha na stoo."
@@ -555,7 +551,10 @@ export default function DashboardPage() {
                 <circle cx="12" cy="12" r="1.6" fill="#0d9488" />
               </svg>
             </div>
-            <span>odalink</span>
+            <span className="dashboard-brand-copy">
+              <strong>{shop?.name?.trim() || "OdaLink"}</strong>
+              <small>Powered by OdaLink</small>
+            </span>
           </Link>
 
           {shop && !needsSetup && (
@@ -603,8 +602,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <main className="dashboard-content">
-        {activeTab !== "products" && activeTab !== "overview" && (
+      <main className={`dashboard-content${activeTab === "orders" ? " dashboard-content-orders" : ""}`}>
+        {activeTab !== "products" && activeTab !== "overview" && activeTab !== "orders" && (
           <div className="dashboard-page-heading">
             <div>
               <p>{pageDescription[activeTab]}</p>
@@ -750,8 +749,8 @@ export default function DashboardPage() {
                     {niceName(order.customer_name) || t("Customer", "Mteja")}
                   </div>
                   <div className="ov-row-sub">
-                    {formatNumber(Number(order.total))} TZS ·{" "}
-                    {shortDate(order.created_at)}
+                    <strong className="ov-row-total">{formatNumber(Number(order.total))} TZS</strong>
+                    <span className="ov-row-date">{shortDate(order.created_at)}</span>
                   </div>
                   <span
                     className={`ov-badge ov-badge-${order.status.toLowerCase()}`}

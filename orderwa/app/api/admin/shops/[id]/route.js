@@ -1,8 +1,7 @@
-﻿import { NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { supabaseAdmin } from '../../../../../lib/supabaseAdmin'
 import { requireAdmin } from '../../../../../lib/adminAuth'
-import { isShopClosed } from '../../../../../lib/shopAvailability'
 
 const DAY = 86400000 // milliseconds in one day
 const METHODS = ['lipa_namba', 'cash', 'other']
@@ -59,9 +58,6 @@ export async function PATCH(request, { params }) {
   // Enable or disable a shop
   if (body.action === 'set_active') {
     if (typeof body.value !== 'boolean') return NextResponse.json({ error: 'bad_value' }, { status: 400 })
-    if (body.value && isShopClosed({ ...shop, is_active: true })) {
-      return NextResponse.json({ error: 'shop_expired' }, { status: 400 })
-    }
     const { error } = await supabaseAdmin.from('shops').update({ is_active: body.value }).eq('id', id)
     if (error) return NextResponse.json({ error: 'db' }, { status: 500 })
     revalidateTag('storefront-shops', 'max')
