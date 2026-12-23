@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { isShopOpen } from "./shopAvailability";
 
 export async function checkShopAcceptsOrders(shopId) {
   const { data, error } = await supabase
@@ -8,11 +9,7 @@ export async function checkShopAcceptsOrders(shopId) {
     .maybeSingle();
 
   if (error || !data) return false;
-  if (data.is_active === false) return false;
-  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
-    return false;
-  }
-  return true;
+  return isShopOpen(data);
 }
 
 export async function createServerOrder(checkout, payment = {}) {
