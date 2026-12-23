@@ -173,3 +173,21 @@
     padding-right: 12px;
   }
 }
+
+/* Keep product categories as compact chips inside the dashboard table. */
+.products-page .products-table td.product-name-cell > .product-category-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 3px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #526176;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+}

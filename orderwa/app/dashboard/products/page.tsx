@@ -270,7 +270,7 @@ export default function ProductPage({
 
                 <td className="product-name-cell">
                   <span className="product-name">{p.name}</span>
-                  <span className="product-category">{p.category ?? "—"}</span>
+                  <span className="product-category product-category-chip">{p.category ?? "—"}</span>
                 </td>
 
                 <td className="product-price-cell">
@@ -280,7 +280,7 @@ export default function ProductPage({
                   <span
                     className={`product-stock ${
                       p.stock && p.stock > 0 ? "is-in" : "is-out"
-                    }`}
+                    } ${Number(p.stock) > 0 && Number(p.stock) <= 4 ? "is-low" : ""}`}
                   >
                     {p.stock ?? 0} {t("left", "zimebaki")}
                   </span>

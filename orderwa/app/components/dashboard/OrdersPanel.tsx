@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  CalendarDays,
   ChevronDown,
+  CreditCard,
+  Download,
   Eye,
+  FileText,
+  LayoutGrid,
+  MapPin,
   MessageCircle,
+  Package,
+  Plus,
   Phone,
   Search,
-  SlidersHorizontal,
+  Truck,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +26,7 @@ export type OrderItem = {
   name: string;
   price: number;
   quantity: number;
+  image_url?: string | null;
 };
 
 export type Order = {
@@ -67,18 +76,16 @@ export function niceName(name: string) {
     });
 }
 
-// Assumes Tanzanian numbers: 0712... becomes 255712...
+function toIntl(phone: string) {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return digits.startsWith("0") ? "+255" + digits.slice(1) : "+" + digits;
+}
+
 function toWhatsApp(phone: string, text?: string) {
   const digits = (phone ?? "").replace(/\D/g, "");
   const intl = digits.startsWith("0") ? "255" + digits.slice(1) : digits;
   const query = text ? `?text=${encodeURIComponent(text)}` : "";
   return `https://wa.me/${intl}${query}`;
-}
-
-// International format for the dialer: 0712... becomes +255712...
-function toIntl(phone: string) {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  return digits.startsWith("0") ? "+255" + digits.slice(1) : "+" + digits;
 }
 
 export default function OrdersPanel({
@@ -107,6 +114,8 @@ export default function OrdersPanel({
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
   const [showDates, setShowDates] = useState(Boolean(initialDate));
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<number | string | null>(null);
   const [closedQuery, setClosedQuery] = useState("");
   const [showNewOrder, setShowNewOrder] = useState(false);
@@ -115,6 +124,48 @@ export default function OrdersPanel({
   const [proofOrder, setProofOrder] = useState<Order | null>(null);
   const [proofs, setProofs] = useState<PaymentProof[]>([]);
   const [proofLoading, setProofLoading] = useState(false);
+  const [productImages, setProductImages] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const productIds = [...new Set(orders.flatMap((order) => order.items || []).map((item) => String(item.product_id)).filter(Boolean))];
+    if (!productIds.length) {
+      setProductImages({});
+      return;
+    }
+
+    let active = true;
+    void supabase
+      .from("products")
+      .select("id, image_url")
+      .eq("shop_id", shopId)
+      .in("id", productIds)
+      .then(({ data }) => {
+        if (!active) return;
+        const next: Record<string, string> = {};
+        for (const product of data || []) {
+          if (product.image_url) next[String(product.id)] = product.image_url;
+        }
+        setProductImages(next);
+      });
+
+    return () => { active = false; };
+  }, [orders, shopId]);
+
+  useEffect(() => {
+    if (!statusMenuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!statusMenuRef.current?.contains(event.target as Node)) setStatusMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setStatusMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [statusMenuOpen]);
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -190,6 +241,12 @@ export default function OrdersPanel({
     setTo(from && value && value < from ? from : value);
   }
 
+  function dateInputLabel(value: string) {
+    if (!value) return "DD/MM/YYYY";
+    const [year, month, day] = value.split("-");
+    return `${day}/${month}/${year}`;
+  }
+
   function clearFilters() {
     setSearch("");
     setStatusFilter("all");
@@ -263,6 +320,33 @@ export default function OrdersPanel({
     return statusMatch && searchMatch && dateMatch;
   });
 
+  function exportFilteredOrders() {
+    const headers = ["Order", "Customer", "Phone", "Status", "Payment", "Fulfillment", "Delivery location", "Customer note", "Total (TZS)", "Created at", "Items"];
+    const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map((order) => [
+      order.id,
+      niceName(order.customer_name),
+      order.customer_phone,
+      order.status,
+      order.payment_status || "unpaid",
+      order.fulfillment_type || "pickup",
+      order.delivery_location || "",
+      order.customer_note || "",
+      order.total,
+      order.created_at,
+      itemsSummary(order.items),
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const datesActive = Boolean(from || to);
   const hasFilters = Boolean(search || statusFilter !== "all" || datesActive);
 
@@ -270,43 +354,74 @@ export default function OrdersPanel({
     <div className="op-root">
       {/* Status tabs */}
       <div className="op-tabs">
-        {["all", ...STATUSES].map((s) => {
-          const count =
-            s === "all"
-              ? orders.length
-              : orders.filter((o) => o.status.toLowerCase() === s).length;
-          return (
-            <button
-              key={s}
-              type="button"
-              className={`op-tab${statusFilter === s ? " is-active" : ""}`}
-              onClick={() => setStatusFilter(s)}
-            >
-              {s === "all" ? t("All", "Zote") : statusLabel(s)}
-              <span className="op-tab-count">{count}</span>
-            </button>
-          );
-        })}
+        <div className="op-status-tabs">
+          {["all", ...STATUSES].map((s) => {
+            const count =
+              s === "all"
+                ? orders.length
+                : orders.filter((o) => o.status.toLowerCase() === s).length;
+            return (
+              <button
+                key={s}
+                type="button"
+                className={`op-tab${statusFilter === s ? " is-active" : ""}`}
+                onClick={() => setStatusFilter(s)}
+              >
+                {s === "all" ? t("All", "Zote") : statusLabel(s)}
+                <span className="op-tab-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="op-status-mobile-wrap" ref={statusMenuRef}>
+          <button
+            type="button"
+            className="op-status-mobile"
+            onClick={() => setStatusMenuOpen((open) => !open)}
+            aria-haspopup="listbox"
+            aria-expanded={statusMenuOpen}
+            aria-label={t("Filter orders by status", "Chuja oda kwa hali")}
+          >
+            <LayoutGrid size={18} aria-hidden="true" />
+            <span>{statusFilter === "all" ? t("All orders", "Oda zote") : statusLabel(statusFilter)} ({statusFilter === "all" ? orders.length : orders.filter((o) => o.status.toLowerCase() === statusFilter).length})</span>
+            <ChevronDown className={statusMenuOpen ? "is-open" : ""} size={17} aria-hidden="true" />
+          </button>
+          {statusMenuOpen && (
+            <div className="op-status-menu" role="listbox" aria-label={t("Order status", "Hali ya oda")}>
+              {["all", ...STATUSES].map((s) => {
+                const count = s === "all" ? orders.length : orders.filter((o) => o.status.toLowerCase() === s).length;
+                const label = s === "all" ? t("All orders", "Oda zote") : statusLabel(s);
+                return (
+                  <button key={s} type="button" role="option" aria-selected={statusFilter === s} className={`op-status-option op-status-option-${s}${statusFilter === s ? " is-selected" : ""}`} onClick={() => { setStatusFilter(s); setStatusMenuOpen(false); }}>
+                    <span className="op-status-dot" />
+                    <span>{label}</span>
+                    <small>{count}</small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="op-toolbar-actions">
+          <button type="button" className={`op-tool-btn${datesActive ? " has-active-filter" : ""}`} onClick={() => setShowDates((v) => !v)} aria-label={t("Filter by date", "Chuja kwa tarehe")} title={t("Filter by date", "Chuja kwa tarehe")}><CalendarDays size={18} />{datesActive && <span className="op-dot" />}</button>
+          <button type="button" className="op-tool-btn op-export-btn" onClick={exportFilteredOrders} disabled={filtered.length === 0} aria-label={t("Export orders", "Pakua oda")} title={t("Export filtered orders", "Pakua oda zilizochujwa")}><Download size={17} /><span>{t("Export", "Pakua")}</span></button>
+        </div>
       </div>
 
-      {/* Search + filter icon */}
+      {/* Search and create order */}
       <div className="op-searchbar">
-        <Search size={20} />
-        <input
-          type="search"
-          placeholder={t("Search orders", "Tafuta oda")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button
-          type="button"
-          className={`op-filter-btn${showDates ? " is-open" : ""}`}
-          onClick={() => setShowDates((v) => !v)}
-          aria-label={t("Filter by date", "Chuja kwa tarehe")}
-        >
-          <SlidersHorizontal size={20} />
-          {datesActive && <span className="op-dot" />}
-        </button>
+        <label className="op-search-field">
+          <Search size={20} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder={t("Search orders", "Tafuta oda")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("Search orders", "Tafuta oda")}
+          />
+          {hasFilters && <button type="button" className="op-clear" onClick={clearFilters}>{t("Clear", "Futa")}</button>}
+        </label>
+        <button type="button" className="op-new-btn" disabled={!acceptsOrders} title={acceptsOrders ? undefined : "New orders are disabled while your shop is disabled."} onClick={() => setShowNewOrder(true)}><Plus size={17} />{t("New order", "Oda mpya")}</button>
       </div>
 
       {/* Dates: only visible after tapping the filter icon */}
@@ -314,51 +429,22 @@ export default function OrdersPanel({
         <div className="op-datepanel">
           <label className="op-date">
             <span>{t("From", "Kuanzia")}</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => handleFromChange(e.target.value)}
-            />
+            <div className="op-date-control">
+              <span className={`op-date-value${from ? "" : " is-placeholder"}`}>{dateInputLabel(from)}</span>
+              <CalendarDays size={17} aria-hidden="true" />
+              <input type="date" lang={lang === "sw" ? "sw-TZ" : "en-GB"} value={from} onChange={(event) => handleFromChange(event.target.value)} aria-label={t("From date, day month year", "Tarehe ya kuanzia, siku mwezi mwaka")} />
+            </div>
           </label>
-
           <label className="op-date">
             <span>{t("To", "Hadi")}</span>
-            <input
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => handleToChange(e.target.value)}
-            />
+            <div className="op-date-control">
+              <span className={`op-date-value${to ? "" : " is-placeholder"}`}>{dateInputLabel(to)}</span>
+              <CalendarDays size={17} aria-hidden="true" />
+              <input type="date" lang={lang === "sw" ? "sw-TZ" : "en-GB"} value={to} min={from || undefined} onChange={(event) => handleToChange(event.target.value)} aria-label={t("To date, day month year", "Tarehe ya mwisho, siku mwezi mwaka")} />
+            </div>
           </label>
         </div>
       )}
-
-      {/* Count + clear + new order */}
-      <div className="op-bar">
-        <span>
-          {filtered.length} {t("orders", "oda")}
-        </span>
-        <div className="op-bar-actions">
-          {hasFilters && (
-            <button type="button" className="op-clear" onClick={clearFilters}>
-              {t("Clear filters", "Futa vichujio")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="op-new-btn"
-            disabled={!acceptsOrders}
-            title={
-              acceptsOrders
-                ? undefined
-                : "New orders are disabled while your shop is disabled."
-            }
-            onClick={() => setShowNewOrder(true)}
-          >
-            + {t("New order", "Oda mpya")}
-          </button>
-        </div>
-      </div>
 
       {!acceptsOrders && (
         <p className="op-disabled-note" role="status">
@@ -377,6 +463,7 @@ export default function OrdersPanel({
       )}
 
       {/* Orders */}
+      <div className="op-order-list">
       {filtered.map((o) => {
         const open =
           openId === o.id || (!openId && deepLinkedOrder?.id === o.id);
@@ -389,7 +476,6 @@ export default function OrdersPanel({
           `Hello ${customer}, this is about your order #${o.id}.`,
           `Habari ${customer}, kuhusu oda yako #${o.id}.`
         );
-
         function toggleOpen() {
           if (open) {
             setOpenId(null);
@@ -411,10 +497,13 @@ export default function OrdersPanel({
                 aria-expanded={open}
                 aria-controls={`op-items-${String(o.id)}`}
               >
-                <div className="op-row-title">
-                  <span className="op-id">#{o.id}</span>
-                  {customer}
-                </div>
+                <span className="op-id-bubble">#{o.id}</span>
+                <span className="op-row-customer">
+                  <strong>{customer}</strong>
+                  <small className="op-row-fulfill">
+                    {fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Pickup", "Pickup")}
+                  </small>
+                </span>
                 <div className="op-row-sub">
                   {itemsSummary(o.items) || "—"}
                 </div>
@@ -429,102 +518,57 @@ export default function OrdersPanel({
               </button>
 
               <div className="op-row-actions">
-                <span
-                  className={`op-badge op-badge-${o.status.toLowerCase()}`}
+                <select
+                  className={`op-status-quick op-status-quick-${o.status.toLowerCase()}`}
+                  value={o.status}
+                  disabled={o.status === "cancelled" || updatingId === o.id}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => void handleStatusChange(o.id, e.target.value)}
+                  aria-label={t("Change order status", "Badilisha hali ya oda")}
                 >
-                  {statusLabel(o.status)}
-                </span>
-                {paymentStatus !== "unpaid" && (
-                  <span className={`op-payment-badge op-payment-${paymentStatus}`}>
-                    {t("Payment", "Malipo")}: {paymentLabel(paymentStatus)}
-                  </span>
-                )}
+                  {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                </select>
                 <div className="op-contact">
-                  <a
-                    className="op-icon-btn"
-                    href={`tel:${toIntl(o.customer_phone)}`}
-                    title={t("Call customer", "Piga mteja")}
-                    aria-label={t("Call customer", "Piga mteja")}
-                  >
+                  <a className="op-icon-btn" href={`tel:${toIntl(o.customer_phone)}`} title={t("Call customer", "Piga mteja")} aria-label={t("Call customer", "Piga mteja")}>
                     <Phone size={16} />
                   </a>
-                  <a
-                    className="op-icon-btn op-icon-btn-wa"
-                    href={toWhatsApp(o.customer_phone, greeting)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="WhatsApp"
-                    aria-label="WhatsApp"
-                  >
+                  <a className="op-icon-btn op-icon-btn-wa" href={toWhatsApp(o.customer_phone, greeting)} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp">
                     <MessageCircle size={16} />
                   </a>
-                  {["submitted", "verified", "rejected"].includes(paymentStatus) && (
-                    <button
-                      type="button"
-                      className="op-icon-btn"
-                      onClick={() => void openPaymentProof(o)}
-                      title={t("View payment proof", "Ona uthibitisho wa malipo")}
-                      aria-label={t("View payment proof", "Ona uthibitisho wa malipo")}
-                    >
-                      <Eye size={16} />
-                    </button>
-                  )}
                 </div>
-                <ChevronDown
-                  size={18}
-                  className={`op-chevron${open ? " is-open" : ""}`}
-                />
               </div>
             </div>
 
             {open && (
               <div className="op-detail" id={`op-items-${String(o.id)}`}>
-                <div className="op-detail-grid">
-                  <div>
-                    <span>{t("Items", "Bidhaa")}</span>
-                    <p className="op-items">{itemsSummary(o.items) || "—"}</p>
-                  </div>
-                  <div>
-                    <span>{t("Payment", "Malipo")}</span>
-                    <strong>{paymentLabel(paymentStatus)}</strong>
-                  </div>
-                  <div>
-                    <span>{t("Total", "Jumla")}</span>
-                    <strong>{Number(o.total).toLocaleString()} TZS</strong>
-                  </div>
-                  <div>
-                    <span>{t("Phone", "Simu")}</span>
-                    <strong>{o.customer_phone || "—"}</strong>
-                  </div>
-                  <div>
-                    <span>{t("Fulfillment", "Fulfillment")}</span>
-                    <strong>{fulfillment === "delivery" ? t("Deliver to customer", "Deliver to customer") : t("Customer pickup", "Customer pickup")}</strong>
-                  </div>
-                  <div>
-                    <span>{t("Delivery location", "Delivery location")}</span>
-                    <strong>{fulfillment === "delivery" ? (deliveryLocation || "—") : "—"}</strong>
-                  </div>
-                  <div className="op-detail-note">
-                    <span>{t("Customer note", "Customer note")}</span>
-                    <strong>{customerNote || "—"}</strong>
-                  </div>
-                </div>
-                <div className="op-status-row">
-                  <span>{t("Change status", "Badilisha hali")}</span>
-                  <select
-                    className="op-select"
-                    value={o.status}
-                    disabled={o.status === "cancelled" || updatingId === o.id}
-                    onChange={(e) => void handleStatusChange(o.id, e.target.value)}
-                    aria-label={t("Change order status", "Badilisha hali ya oda")}
-                  >
-                    {STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {statusLabel(s)}
-                      </option>
+                <section className="op-products-panel">
+                  <h3><Package size={20} />{t("Products", "Bidhaa")} ({o.items?.length || 0} {t("items", "bidhaa")})</h3>
+                  <div className="op-product-list">
+                    {(o.items || []).map((item, index) => (
+                      <div className="op-product" key={`${item.product_id}-${index}`}>
+                        {(item.image_url || productImages[String(item.product_id)]) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img className="op-product-image" src={item.image_url || productImages[String(item.product_id)]} alt={item.name} />
+                        ) : <span className="op-product-placeholder"><Package size={20} /></span>}
+                        <strong>{item.name}</strong>
+                        <span className="op-product-qty">x{item.quantity}</span>
+                        <b>{(Number(item.price) * Number(item.quantity)).toLocaleString()} TZS</b>
+                      </div>
                     ))}
-                  </select>
-                </div>
+                    {(!o.items || o.items.length === 0) && <p className="op-items">—</p>}
+                  </div>
+                </section>
+                <section className="op-order-details">
+                  <h3><Package size={20} />{t("Order details", "Maelezo ya oda")}</h3>
+                  <div className="op-detail-list">
+                    <div className="op-detail-item"><CreditCard size={19} /><span><small>{t("Payment", "Malipo")}</small><strong>{paymentLabel(paymentStatus)}</strong></span></div>
+                    <div className="op-detail-item">{fulfillment === "delivery" ? <Truck size={19} /> : <Package size={19} />}<span><small>{t("Fulfillment", "Namna ya kupokea")}</small><strong>{fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Customer pickup", "Mteja anachukua")}</strong></span></div>
+                    {fulfillment === "delivery" && deliveryLocation && <div className="op-detail-item"><MapPin size={19} /><span><small>{t("Delivery location", "Mahali pa delivery")}</small><strong>{deliveryLocation}</strong></span></div>}
+                    {customerNote && <div className="op-detail-item"><FileText size={19} /><span><small>{t("Customer note", "Maelezo ya mteja")}</small><strong>{customerNote}</strong></span></div>}
+                    <div className="op-detail-item"><Phone size={19} /><span><small>{t("Phone", "Simu")}</small><strong>{o.customer_phone || "—"}</strong></span></div>
+                    {["submitted", "verified", "rejected"].includes(paymentStatus) && <button type="button" className="op-proof-link" onClick={() => void openPaymentProof(o)}><Eye size={16} />{t("View payment proof", "Ona uthibitisho wa malipo")}</button>}
+                  </div>
+                </section>
               </div>
             )}
           </div>
@@ -540,6 +584,7 @@ export default function OrdersPanel({
               : t("No orders yet.", "Bado hakuna oda.")}
         </p>
       )}
+      </div>
 
       {proofOrder && (
         <div className="op-modal-backdrop" role="presentation" onMouseDown={closePaymentProof}>

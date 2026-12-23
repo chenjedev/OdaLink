@@ -1,7 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { notFound } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
-import { isShopOpen } from '../../lib/shopAvailability'
 import ProductList from '../components/ProductList'
 
 export const revalidate = 60
@@ -21,7 +20,9 @@ async function getShop(slug) {
   }
 
   if (!data) return null
-  const acceptsOrders = isShopOpen(data)
+  const acceptsOrders =
+    data.is_active !== false &&
+    (!data.expires_at || new Date(data.expires_at).getTime() > Date.now())
   return { ...data, accepts_orders: acceptsOrders }
 }
 
