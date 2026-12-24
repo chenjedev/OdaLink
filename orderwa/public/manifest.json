@@ -8,9 +8,9 @@
   "theme_color": "#050505",
   "icons": [
     {
-      "src": "/odalink-mark.svg",
+      "src": "/odalink-logo.png",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/png"
     }
   ]
 }

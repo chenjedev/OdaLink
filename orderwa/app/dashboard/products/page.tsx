@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, Ellipsis, LayoutGrid, List, Package, Plus, Search, SlidersHorizontal } from "lucide-react";
 import AddProduct from "../../components/dashboard/AddProduct";
 import { supabase } from "../../../lib/supabase";
 
@@ -56,6 +57,8 @@ export default function ProductPage({
   const [loading, setLoading] = useState(initialProducts === undefined);
   const [lang, setLang] = useState<Lang>("en");
   const [lowOnly, setLowOnly] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -160,35 +163,32 @@ export default function ProductPage({
 
   return (
     <div className="products-page">
-      <div className="product-header">
-        <h2>{t("Products", "Bidhaa")}</h2>
-
-        <div className="header-actions">
-          <button
-            className="add-product-btn"
-            type="button"
-            onClick={() => {
-              const next = !lowOnly;
-              setLowOnly(next);
-              try {
-                sessionStorage.setItem("odProductsFilter", next ? "low" : "all");
-              } catch {}
-            }}
-            aria-pressed={lowOnly}
-          >
-            {lowOnly
-              ? t("Show all", "Onyesha zote")
-              : t("Low stock", "Stoo ndogo")}
-          </button>
-          <button
-            className="add-product-btn"
-            type="button"
-            onClick={() => setShowForm(true)}
-            disabled={!shop}
-          >
-            {t("Add product", "Ongeza bidhaa")}
-          </button>
+      <div className="products-toolbar">
+        <div className="products-heading">
+          <span className="products-heading-icon"><Package size={19} /></span>
+          <h2>{t("Products", "Bidhaa")}</h2>
+          <span className="products-count">{filtered.length} {t("items", "bidhaa")}</span>
         </div>
+        <label className="products-search">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" placeholder={t("Search products...", "Tafuta bidhaa...")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <div className="products-filter-wrap">
+          <button className={`products-filter-btn${filterOpen || lowOnly ? " is-active" : ""}`} type="button" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen}>
+            <SlidersHorizontal size={15} />{t("Filter", "Chuja")}<ChevronDown size={14} className={filterOpen ? "is-open" : ""} />
+          </button>
+          {filterOpen && (
+            <div className="products-filter-menu">
+              <button type="button" className={!lowOnly ? "is-selected" : ""} onClick={() => { setLowOnly(false); setFilterOpen(false); try { sessionStorage.setItem("odProductsFilter", "all"); } catch {} }}>{t("All products", "Bidhaa zote")}</button>
+              <button type="button" className={lowOnly ? "is-selected" : ""} onClick={() => { setLowOnly(true); setFilterOpen(false); try { sessionStorage.setItem("odProductsFilter", "low"); } catch {} }}>{t("Low stock", "Stoo ndogo")}</button>
+            </div>
+          )}
+        </div>
+        <div className="products-view-toggle" aria-label={t("Product display", "Muonekano wa bidhaa")}>
+          <button type="button" className={viewMode === "grid" ? "is-active" : ""} onClick={() => setViewMode("grid")} aria-label={t("Grid view", "Muonekano wa gridi")}><LayoutGrid size={15} /></button>
+          <button type="button" className={viewMode === "list" ? "is-active" : ""} onClick={() => setViewMode("list")} aria-label={t("List view", "Muonekano wa orodha")}><List size={16} /></button>
+        </div>
+        <button className="products-add-btn" type="button" onClick={() => setShowForm(true)} disabled={!shop}><Plus size={16} />{t("Add Product", "Ongeza bidhaa")}</button>
       </div>
 
       {lowOnly && (
@@ -205,21 +205,6 @@ export default function ProductPage({
           )}
         </p>
       )}
-
-      <div className="search-wrapper">
-        <i className="fa-solid fa-magnifying-glass search-icon"></i>
-
-        <input
-          type="text"
-          placeholder={t(
-            "Search by product, variant names or SKU",
-            "Tafuta bidhaa, majina ya aina au SKU"
-          )}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="search-input"
-        />
-      </div>
 
       {/* One form for both: no product = add, a product = edit. */}
       {(showForm || editing) && shop && (
@@ -242,70 +227,33 @@ export default function ProductPage({
         />
       )}
 
-      <div className="products-table-wrap">
-        <table className="products-table">
-          <thead></thead>
-
-          <tbody>
-            {filtered.map((p) => (
-              <tr
-                key={p.id}
-                className="product-row"
-                onClick={() => setEditing(p)}
-              >
-                <td className="product-image-cell">
-                  {p.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      className="product-image"
-                      src={p.image_url}
-                      alt={p.name}
-                      width={44}
-                      height={44}
-                    />
-                  ) : (
-                    <div className="product-image-placeholder">—</div>
-                  )}
-                </td>
-
-                <td className="product-name-cell">
-                  <span className="product-name">{p.name}</span>
-                  <span className="product-category product-category-chip">{p.category ?? "—"}</span>
-                </td>
-
-                <td className="product-price-cell">
-                  <span className="product-price">
-                    {Number(p.price).toLocaleString()} TZS
-                  </span>
-                  <span
-                    className={`product-stock ${
-                      p.stock && p.stock > 0 ? "is-in" : "is-out"
-                    } ${Number(p.stock) > 0 && Number(p.stock) <= 4 ? "is-low" : ""}`}
-                  >
-                    {p.stock ?? 0} {t("left", "zimebaki")}
-                  </span>
-                </td>
-              </tr>
-            ))}
-
-            {filtered.length === 0 && (
-              <tr>
-                <td className="no-prod" colSpan={3}>
-                  {products.length === 0
-                    ? t("No products yet.", "Bado hakuna bidhaa.")
-                    : t("No product found", "Hakuna bidhaa iliyopatikana")}
-                </td>
-              </tr>
-            )}
-
-            <tr>
-              <td className="product-total" colSpan={3}>
-                {t("Total", "Jumla")} {filtered.length}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div className={`products-cards${viewMode === "list" ? " is-list" : ""}`}>
+        {filtered.map((p) => (
+          <button key={p.id} type="button" className="product-inventory-card" onClick={() => setEditing(p)} aria-label={`${t("Edit", "Hariri")} ${p.name}`}>
+            <span className="product-inventory-image">
+              {p.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.image_url} alt={p.name} />
+              ) : <Package size={28} aria-hidden="true" />}
+            </span>
+            <span className="product-inventory-info">
+              <strong>{p.name}</strong>
+              <span className="product-category product-category-chip">{p.category || t("Uncategorized", "Bila kundi")}</span>
+              <span className={`product-stock-pill${p.stock && p.stock > 4 ? " is-in" : p.stock && p.stock > 0 ? " is-low" : " is-out"}`}>
+                {p.stock ?? 0} {t("left", "zimebaki")}
+              </span>
+              <b>{Number(p.price).toLocaleString()} TZS</b>
+            </span>
+            <span className="product-card-menu" aria-hidden="true"><Ellipsis size={17} /></span>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <p className="products-empty">
+            {products.length === 0 ? t("No products yet.", "Bado hakuna bidhaa.") : t("No product found", "Hakuna bidhaa iliyopatikana")}
+          </p>
+        )}
       </div>
+      <div className="products-total">{t("Total", "Jumla")} {filtered.length}</div>
     </div>
   );
 }

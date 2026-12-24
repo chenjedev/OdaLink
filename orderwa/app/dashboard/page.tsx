@@ -10,6 +10,7 @@ import SubscriptionPanel from "../components/dashboard/SubscriptionPanel";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowUpRight,
   ClipboardList,
@@ -21,6 +22,7 @@ import {
   Settings as SettingsIcon,
   Share2,
   Copy,
+  ExternalLink,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -536,20 +538,7 @@ export default function DashboardPage() {
         <div className="dashboard-topbar-inner">
           <Link href="/" className="dashboard-brand">
             <div className="dashboard-brand-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"
-                  fill="#0d9488"
-                  fillOpacity="0.15"
-                />
-                <path
-                  d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"
-                  stroke="#0d9488"
-                  strokeWidth="1.6"
-                  fill="none"
-                />
-                <circle cx="12" cy="12" r="1.6" fill="#0d9488" />
-              </svg>
+              <Image src="/odalink-logo.png" alt="" width={36} height={37} priority />
             </div>
             <span className="dashboard-brand-copy">
               <strong>{shop?.name?.trim() || "OdaLink"}</strong>
@@ -564,8 +553,8 @@ export default function DashboardPage() {
               rel="noopener noreferrer"
               className="dashboard-storefront-link"
             >
-              {t("View Storefront", "Angalia Duka")}
-              <ArrowUpRight size={16} />
+              {t("Open store", "Fungua duka")}
+              <ExternalLink size={16} />
             </a>
           )}
         </div>
