@@ -17,10 +17,6 @@ export const metadata: Metadata = {
   applicationName: 'OdaLink',
   generator: 'v0.app',
   manifest: '/manifest.json',
-  icons: {
-    icon: '/odalink-logo.png',
-    apple: '/odalink-logo.png',
-  },
 }
 
 export const viewport: Viewport = {
