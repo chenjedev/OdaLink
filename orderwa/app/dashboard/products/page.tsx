@@ -56,7 +56,9 @@ export default function ProductPage({
   const [shop, setShop] = useState<Shop | null>(initialShop ?? null);
   const [loading, setLoading] = useState(initialProducts === undefined);
   const [lang, setLang] = useState<Lang>("en");
-  const [lowOnly, setLowOnly] = useState(false);
+  const [stockFilter, setStockFilter] = useState<"all" | "low" | "available" | "out">("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [priceFilter, setPriceFilter] = useState<"all" | "under20" | "20to50" | "over50">("all");
   const [filterOpen, setFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
@@ -93,7 +95,7 @@ export default function ProductPage({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        setLowOnly(sessionStorage.getItem("odProductsFilter") === "low");
+        setStockFilter(sessionStorage.getItem("odProductsFilter") === "low" ? "low" : "all");
       } catch {}
     });
   }, []);
@@ -153,9 +155,15 @@ export default function ProductPage({
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.category ?? "").toLowerCase().includes(search.toLowerCase()) ||
       p.id.toString().includes(search.toLowerCase());
-    const matchesLow = !lowOnly || (Number(p.stock) > 0 && Number(p.stock) <= 4);
-    return matchesSearch && matchesLow;
+    const stock = Number(p.stock ?? 0);
+    const price = Number(p.price ?? 0);
+    const matchesStock = stockFilter === "all" || (stockFilter === "low" ? stock > 0 && stock <= 4 : stockFilter === "available" ? stock > 0 : stock <= 0);
+    const matchesCategory = categoryFilter === "all" || (p.category ?? "").trim() === categoryFilter;
+    const matchesPrice = priceFilter === "all" || (priceFilter === "under20" ? price < 20000 : priceFilter === "20to50" ? price >= 20000 && price <= 50000 : price > 50000);
+    return matchesSearch && matchesStock && matchesCategory && matchesPrice;
   });
+  const categories = [...new Set(products.map((p) => (p.category ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const hasFilters = stockFilter !== "all" || categoryFilter !== "all" || priceFilter !== "all";
 
   if (loading) {
     return <p>{t("Loading products...", "Inapakia bidhaa...")}</p>;
@@ -169,29 +177,52 @@ export default function ProductPage({
           <h2>{t("Products", "Bidhaa")}</h2>
           <span className="products-count">{filtered.length} {t("items", "bidhaa")}</span>
         </div>
+        <div className="products-toolbar-actions">
+          <div className="products-filter-wrap">
+            <button className={`products-filter-btn${filterOpen || hasFilters ? " is-active" : ""}`} type="button" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen}>
+              <SlidersHorizontal size={15} />{t("Filter", "Chuja")}<ChevronDown size={14} className={filterOpen ? "is-open" : ""} />
+            </button>
+            {filterOpen && (
+              <div className="products-filter-menu">
+                <label>{t("Stock", "Stoo")}
+                  <select value={stockFilter} onChange={(event) => { const value = event.target.value as typeof stockFilter; setStockFilter(value); try { sessionStorage.setItem("odProductsFilter", value === "low" ? "low" : "all"); } catch {} }}>
+                    <option value="all">{t("Any stock", "Stoo yoyote")}</option>
+                    <option value="low">{t("Low stock", "Stoo ndogo")}</option>
+                    <option value="available">{t("In stock", "Zilizopo")}</option>
+                    <option value="out">{t("Out of stock", "Zilizoisha")}</option>
+                  </select>
+                </label>
+                <label>{t("Category", "Kundi")}
+                  <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                    <option value="all">{t("All categories", "Makundi yote")}</option>
+                    {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label>{t("Price", "Bei")}
+                  <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as typeof priceFilter)}>
+                    <option value="all">{t("Any price", "Bei yoyote")}</option>
+                    <option value="under20">{t("Under 20,000 TZS", "Chini ya 20,000 TZS")}</option>
+                    <option value="20to50">20,000 - 50,000 TZS</option>
+                    <option value="over50">{t("Over 50,000 TZS", "Zaidi ya 50,000 TZS")}</option>
+                  </select>
+                </label>
+                {hasFilters && <button className="products-clear-filters" type="button" onClick={() => { setStockFilter("all"); setCategoryFilter("all"); setPriceFilter("all"); try { sessionStorage.setItem("odProductsFilter", "all"); } catch {} }}>{t("Clear filters", "Futa vichujio")}</button>}
+              </div>
+            )}
+          </div>
+          <div className="products-view-toggle" aria-label={t("Product display", "Muonekano wa bidhaa")}>
+            <button type="button" className={viewMode === "grid" ? "is-active" : ""} onClick={() => setViewMode("grid")} aria-label={t("Grid view", "Muonekano wa gridi")}><LayoutGrid size={15} /></button>
+            <button type="button" className={viewMode === "list" ? "is-active" : ""} onClick={() => setViewMode("list")} aria-label={t("List view", "Muonekano wa orodha")}><List size={16} /></button>
+          </div>
+          <button className="products-add-btn" type="button" onClick={() => setShowForm(true)} disabled={!shop}><Plus size={16} />{t("Add Product", "Ongeza bidhaa")}</button>
+        </div>
         <label className="products-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" placeholder={t("Search products...", "Tafuta bidhaa...")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <div className="products-filter-wrap">
-          <button className={`products-filter-btn${filterOpen || lowOnly ? " is-active" : ""}`} type="button" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen}>
-            <SlidersHorizontal size={15} />{t("Filter", "Chuja")}<ChevronDown size={14} className={filterOpen ? "is-open" : ""} />
-          </button>
-          {filterOpen && (
-            <div className="products-filter-menu">
-              <button type="button" className={!lowOnly ? "is-selected" : ""} onClick={() => { setLowOnly(false); setFilterOpen(false); try { sessionStorage.setItem("odProductsFilter", "all"); } catch {} }}>{t("All products", "Bidhaa zote")}</button>
-              <button type="button" className={lowOnly ? "is-selected" : ""} onClick={() => { setLowOnly(true); setFilterOpen(false); try { sessionStorage.setItem("odProductsFilter", "low"); } catch {} }}>{t("Low stock", "Stoo ndogo")}</button>
-            </div>
-          )}
-        </div>
-        <div className="products-view-toggle" aria-label={t("Product display", "Muonekano wa bidhaa")}>
-          <button type="button" className={viewMode === "grid" ? "is-active" : ""} onClick={() => setViewMode("grid")} aria-label={t("Grid view", "Muonekano wa gridi")}><LayoutGrid size={15} /></button>
-          <button type="button" className={viewMode === "list" ? "is-active" : ""} onClick={() => setViewMode("list")} aria-label={t("List view", "Muonekano wa orodha")}><List size={16} /></button>
-        </div>
-        <button className="products-add-btn" type="button" onClick={() => setShowForm(true)} disabled={!shop}><Plus size={16} />{t("Add Product", "Ongeza bidhaa")}</button>
       </div>
 
-      {lowOnly && (
+      {stockFilter === "low" && (
         <p className="low-stock-note">
           {t("Showing products with 4 or fewer items left.", "Zinaonyeshwa bidhaa zilizobaki 4 au chache.")}
         </p>

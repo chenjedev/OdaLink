@@ -1607,3 +1607,20 @@ button.ov-stat {
   .op-new-btn { min-height: 40px; }
 }
 
+@media (max-width: 600px) {
+  .op-order-list { overflow-x: visible; }
+  .op-row { min-width: 0; }
+  .op-row-main { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 10px 6px; }
+  .op-row-toggle { display: grid; flex: 1 1 auto; grid-template-columns: 30px minmax(40px, 1fr) minmax(54px, auto); align-items: center; gap: 4px; min-width: 0; padding: 0 10px 0 0; }
+  .op-id-bubble { width: 30px; height: 30px; font-size: 9px; }
+  .op-row-customer { gap: 2px; }
+  .op-row-customer strong { font-size: 11px; }
+  .op-row-customer .op-row-fulfill { font-size: 9px; }
+  .op-row-meta { gap: 1px; }
+  .op-row-meta strong { font-size: 10px; white-space: nowrap; }
+  .op-row-meta span { font-size: 9px; white-space: nowrap; }
+  .op-row-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 3px; margin: 0; flex-wrap: nowrap; }
+  .op-row-actions .op-status-quick { width: 68px; min-width: 0; height: 30px; padding: 0 4px; font-size: 9px; }
+  .op-row-actions .op-icon-btn { width: 27px; height: 29px; border-radius: 8px; }
+}
+
