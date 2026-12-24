@@ -247,8 +247,9 @@ function HeroSection() {
           </h1>
 
           <p className="hero-description">
-            Share it on WhatsApp, Instagram, TikTok or Facebook. See every
-            order in one place and follow up on WhatsApp.
+            Share it on WhatsApp, Instagram, TikTok or Facebook. Manage every
+            order in one place, from confirmation to delivery, with stock kept
+            up to date.
           </p>
 
           <div className="hero-actions">

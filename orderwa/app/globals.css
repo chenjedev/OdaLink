@@ -4057,8 +4057,8 @@ body .add-product-btn:hover:not(:disabled) {
   height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: #e6f4f1;
+  border-radius: 0;
+  background: transparent;
   flex-shrink: 0;
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
+import Image from "next/image";
 
 const WHATSAPP_URL =
   "https://wa.me/255659148967?text=Hi%2C%20I%20want%20to%20set%20up%20my%20shop%20on%20OdaLink";
@@ -22,21 +23,8 @@ function WhatsAppIcon({ size = 14 }: { size?: number }) {
 function BrandLockup() {
   return (
     <a href="/" className="flex items-center gap-2.5 no-underline">
-      <div className="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"
-            fill="#0d9488"
-            fillOpacity="0.15"
-          />
-          <path
-            d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"
-            stroke="#0d9488"
-            strokeWidth="1.6"
-            fill="none"
-          />
-          <circle cx="12" cy="12" r="1.6" fill="#0d9488" />
-        </svg>
+      <div className="w-9 h-9 flex items-center justify-center">
+        <Image src="/odalink-logo.png" alt="" width={28} height={29} className="object-contain" />
       </div>
 
       <span className="text-[1.35rem] font-bold text-teal-800 tracking-tight">

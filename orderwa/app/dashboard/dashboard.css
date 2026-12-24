@@ -57,7 +57,7 @@
   height: 44px;
   flex: none;
   border-radius: 10px;
-  background: #e6f7f4;
+  background: transparent;
   display: grid;
   place-items: center;
 }
@@ -1476,7 +1476,8 @@ button.ov-stat {
 .op-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
 .op-row-toggle { display: grid; grid-template-columns: 54px minmax(130px, 1fr) minmax(125px, auto); align-items: center; gap: 14px; padding-right: 8px; }
 .op-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; flex-wrap: nowrap; }
-.op-status-tabs { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.op-status-tabs { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 0; overflow-x: auto; scrollbar-width: none; }
+.op-status-tabs::-webkit-scrollbar { display: none; }
 .op-status-mobile { display: none; }
 @media (max-width: 700px) {
   .op-tabs { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; overflow: visible; }
@@ -1500,7 +1501,7 @@ button.ov-stat {
   .op-toolbar-actions { width: auto; flex: none; gap: 7px; margin: 0; padding: 0; border: 0; }
   .op-export-btn { width: 42px; height: 42px; }
 }
-.dashboard-content.dashboard-content-orders { max-width: 1440px; padding-top: 8px; }
+.dashboard-content.dashboard-content-orders { max-width: 1240px; padding-top: 8px; }
 .dashboard-content-orders .orders-wrap { width: 100%; max-width: none; margin: 0; }
 @media (max-width: 600px) {
   .dashboard-content.dashboard-content-orders { padding-top: 4px; padding-right: 10px; padding-left: 10px; }
@@ -1578,6 +1579,14 @@ button.ov-stat {
   .op-row-actions .op-status-quick { width: 72px; padding: 0 5px; font-size: 10px; }
   .op-row-actions .op-icon-btn { width: 29px; height: 30px; }
 }
+
+@media (max-width: 800px) {
+  .op-row { min-width: 720px; }
+  .op-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .op-row-toggle { display: grid; grid-template-columns: 42px minmax(120px, 1fr) minmax(125px, auto); align-items: center; gap: 10px; padding-right: 22px; }
+  .op-row-meta { grid-column: auto; }
+  .op-row-actions { grid-column: auto; justify-content: flex-end; gap: 6px; margin: 0; flex-wrap: nowrap; }
+}
 @media (max-width: 700px) {
   .op-datepanel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
   .op-date { gap: 4px; }
@@ -1597,3 +1606,4 @@ button.ov-stat {
   .op-bar { min-height: 64px; padding: 12px; }
   .op-new-btn { min-height: 40px; }
 }
+

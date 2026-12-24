@@ -1786,10 +1786,10 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, onToggleCollapse
           type="button"
           onClick={onLogo}
           aria-label="OdaLink"
-          className="odl-tap flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          style={{ background: 'linear-gradient(135deg,#10b981,#0d9488)' }}
+          className="odl-tap flex h-9 w-9 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          style={{ background: 'transparent' }}
         >
-          <Image src="/odalink-mark.svg" alt="" width={36} height={36} style={{ width: '36px', height: '36px', objectFit: 'contain' }} />
+          <Image src="/odalink-logo.png" alt="" width={36} height={37} style={{ width: '36px', height: '37px', objectFit: 'contain' }} />
         </button>
         <div className="odl-sidebar-label">
           <p className="text-sm font-bold leading-none text-slate-900">OdaLink</p>

@@ -18,8 +18,8 @@ export const metadata: Metadata = {
   generator: 'v0.app',
   manifest: '/manifest.json',
   icons: {
-    icon: '/odalink-mark.svg',
-    apple: '/odalink-mark.svg',
+    icon: '/odalink-logo.png',
+    apple: '/odalink-logo.png',
   },
 }
 

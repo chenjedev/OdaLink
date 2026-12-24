@@ -316,11 +316,7 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
         <div className="store-header-inner">
           <div className="store-brand">
             <div className="store-brand-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2Z" fill="#0d9488" fillOpacity="0.15" />
-                <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L2 22l5.71-.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2Z" stroke="#0d9488" strokeWidth="1.6" fill="none" />
-                <circle cx="12" cy="12" r="1.6" fill="#0d9488" />
-              </svg>
+              <Image src="/odalink-logo.png" alt="" width={28} height={29} className="object-contain" />
             </div>
             <div className="store-brand-copy">
               <h1 className="store-title">{shopName || shopSlug}</h1>
