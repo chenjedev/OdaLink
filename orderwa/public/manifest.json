@@ -4,13 +4,14 @@
   "description": "WhatsApp orders, organized.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "background_color": "#f7f9fb",
+  "theme_color": "#f7f9fb",
   "icons": [
     {
-      "src": "/odalink-logo.png",
-      "sizes": "any",
-      "type": "image/png"
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
