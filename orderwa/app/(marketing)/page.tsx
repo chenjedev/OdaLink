@@ -96,8 +96,19 @@ const features = [
     label: "CUSTOMER DETAILS",
     title: "Follow up with confidence",
     description:
-      "Customer names and phone numbers stay attached to each order for easy follow-up.",
+      "Names, phone numbers and pickup or delivery details stay with each order.",
   },
+];
+
+// What both plans include. Only the duration and price differ.
+const planItems = [
+  "Your own store link",
+  "Products with photos and stock",
+  "Orders dashboard",
+  "Add orders yourself",
+  "Pickup or delivery",
+  "Customer payment proof",
+  "WhatsApp follow-up",
 ];
 
 const steps = [
@@ -106,14 +117,14 @@ const steps = [
     icon: ArrowUpRight,
     title: "Share your store link",
     description:
-      "Send your OdaLink link on WhatsApp, your status, or your social bio.",
+      "Share your OdaLink link on WhatsApp, Instagram, TikTok or Facebook.",
   },
   {
     number: "02",
     icon: ShoppingBag,
     title: "Customers place an order",
     description:
-      "They browse, add products to cart, and send their name, phone, items, and total. The order also reaches you on WhatsApp.",
+      "They browse, add to cart and choose pickup or delivery. They can then send you the order on WhatsApp.",
   },
   {
     number: "03",
@@ -126,11 +137,7 @@ const steps = [
 
 function StorePreview() {
   return (
-    <div
-      className="hero-visual"
-      role="group"
-      aria-label="Sample WhatsApp order notification"
-    >
+    <div className="hero-visual" role="group" aria-label="Sample order">
       <div className="visual-glow" aria-hidden="true" />
 
       <article className="order-notification">
@@ -140,7 +147,7 @@ function StorePreview() {
           </span>
 
           <span className="notification-copy">
-            <strong>New order received</strong>
+            <strong>New order</strong>
             <span>OdaLink · example</span>
           </span>
 
@@ -231,17 +238,17 @@ function HeroSection() {
         <div className="hero-copy">
           <p className="hero-kicker">
             <span className="hero-kicker-dot" aria-hidden="true" />
-            WhatsApp orders, organized
+            Orders, organized
           </p>
 
           <h1 id="hero-title" className="hero-title">
-            Take WhatsApp
-            <span>orders without the chaos.</span>
+            One link.
+            <span>Every order.</span>
           </h1>
 
           <p className="hero-description">
-            Customers order from your store link. You see every order in one
-            place — name, items, phone, and total.
+            Share it on WhatsApp, Instagram, TikTok or Facebook. See every
+            order in one place and follow up on WhatsApp.
           </p>
 
           <div className="hero-actions">
@@ -388,10 +395,11 @@ function PricingSection() {
           <p className="pricing-description">Try OdaLink before you commit.</p>
 
           <ul className="pricing-list">
-            <li><Check size={15} aria-hidden="true" /> 30 days</li>
-            {features.map((feature) => (
-              <li key={feature.title}>
-                <Check size={15} aria-hidden="true" /> {feature.title}
+            <li><Check size={15} aria-hidden="true" /> 14 days</li>
+            <li><Check size={15} aria-hidden="true" /> No credit card needed</li>
+            {planItems.map((item) => (
+              <li key={item}>
+                <Check size={15} aria-hidden="true" /> {item}
               </li>
             ))}
           </ul>
@@ -412,9 +420,10 @@ function PricingSection() {
           <p className="pricing-description">Keep your store running every month.</p>
 
           <ul className="pricing-list">
-            {features.map((feature) => (
-              <li key={feature.title}>
-                <Check size={15} aria-hidden="true" /> {feature.title}
+            <li><Check size={15} aria-hidden="true" /> Help on WhatsApp</li>
+            {planItems.map((item) => (
+              <li key={item}>
+                <Check size={15} aria-hidden="true" /> {item}
               </li>
             ))}
           </ul>
