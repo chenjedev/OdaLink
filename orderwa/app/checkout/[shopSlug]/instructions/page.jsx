@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
+import SkeletonLoader from "../../../components/SkeletonLoader";
 import {
   checkShopAcceptsOrders,
   createServerOrder,
@@ -354,7 +355,7 @@ export default function InstructionsPage() {
   if (loading) {
     return (
       <main style={styles.page}>
-        <div style={styles.card}>Loading...</div>
+        <div style={styles.card}><SkeletonLoader label="Loading checkout..." size={42} /></div>
       </main>
     );
   }
@@ -561,7 +562,7 @@ export default function InstructionsPage() {
           }}
         >
           {sending
-            ? t("Saving order...", "Inahifadhi oda...")
+            ? <SkeletonLoader label={t("Saving order...", "Inahifadhi oda...")} size={20} inline />
             : t("I have paid", "Nimelipa")}
         </button>
 

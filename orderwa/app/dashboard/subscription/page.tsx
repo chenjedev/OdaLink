@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import SubscriptionPanel from "@/app/components/dashboard/SubscriptionPanel";
+import SkeletonLoader from "../../components/SkeletonLoader";
 
 export default function SubscriptionPage() {
   const router = useRouter();
@@ -53,7 +54,7 @@ export default function SubscriptionPage() {
   }, [router]);
 
   if (loading) {
-    return <p className="dashboard-muted-copy">Loading...</p>;
+    return <SkeletonLoader label="Loading subscription..." size={42} />;
   }
 
   if (error || !shopId) {

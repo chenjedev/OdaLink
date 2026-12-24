@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Ellipsis, LayoutGrid, List, Package, Plus, Search, SlidersHorizontal } from "lucide-react";
 import AddProduct from "../../components/dashboard/AddProduct";
+import SkeletonLoader from "../../components/SkeletonLoader";
 import { supabase } from "../../../lib/supabase";
 
 type Product = {
@@ -166,7 +167,7 @@ export default function ProductPage({
   const hasFilters = stockFilter !== "all" || categoryFilter !== "all" || priceFilter !== "all";
 
   if (loading) {
-    return <p>{t("Loading products...", "Inapakia bidhaa...")}</p>;
+    return <SkeletonLoader label={t("Loading products...", "Inapakia bidhaa...")} size={44} />;
   }
 
   return (

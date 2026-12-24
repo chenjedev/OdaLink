@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { orderCode } from "@/lib/orderCode";
+import SkeletonLoader from "../SkeletonLoader";
 import NewOrderForm from "./NewOrderForm";
 
 export type OrderItem = {
@@ -295,6 +297,7 @@ export default function OrdersPanel({
   }
 
   const q = search.trim().toLowerCase();
+  const codeQuery = q.startsWith("#") ? q.slice(1) : q;
   const deepLinkedOrder =
     initialQuery && closedQuery !== initialQuery
       ? orders.find((o) => String(o.id) === initialQuery)
@@ -311,7 +314,8 @@ export default function OrdersPanel({
       (o.customer_name ?? "").toLowerCase().includes(q) ||
       (o.customer_phone ?? "").includes(q) ||
       itemsSummary(o.items).toLowerCase().includes(q) ||
-      o.id.toString().includes(q);
+      o.id.toString().includes(q) ||
+      (codeQuery.length > 0 && orderCode(o.id).toLowerCase().includes(codeQuery));
 
     const created = new Date(o.created_at);
     const dateMatch =
@@ -324,7 +328,7 @@ export default function OrdersPanel({
     const headers = ["Order", "Customer", "Phone", "Status", "Payment", "Fulfillment", "Delivery location", "Customer note", "Total (TZS)", "Created at", "Items"];
     const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const rows = filtered.map((order) => [
-      order.id,
+      `#${orderCode(order.id)}`,
       niceName(order.customer_name),
       order.customer_phone,
       order.status,
@@ -469,12 +473,18 @@ export default function OrdersPanel({
           openId === o.id || (!openId && deepLinkedOrder?.id === o.id);
         const customer = niceName(o.customer_name);
         const paymentStatus = (o.payment_status || "unpaid").toLowerCase();
+        const orderStatus = (o.status || "").toLowerCase();
+        const canShowSubmittedPayment = ["confirmed", "delivered"].includes(orderStatus);
+        const visiblePaymentStatus =
+          paymentStatus === "submitted" && !canShowSubmittedPayment
+            ? "—"
+            : paymentStatus;
         const fulfillment = (o.fulfillment_type || "pickup").toLowerCase();
         const deliveryLocation = (o.delivery_location || "").trim();
         const customerNote = (o.customer_note || "").trim();
         const greeting = t(
-          `Hello ${customer}, this is about your order #${o.id}.`,
-          `Habari ${customer}, kuhusu oda yako #${o.id}.`
+          `Hello ${customer}, this is about your order #${orderCode(o.id)}.`,
+          `Habari ${customer}, kuhusu oda yako #${orderCode(o.id)}.`
         );
         function toggleOpen() {
           if (open) {
@@ -493,12 +503,15 @@ export default function OrdersPanel({
               <button
                 type="button"
                 className="op-row-toggle"
+                style={{ display: "flex", alignItems: "center", gap: 10 }}
                 onClick={toggleOpen}
                 aria-expanded={open}
                 aria-controls={`op-items-${String(o.id)}`}
               >
-                <span className="op-id-bubble">#{o.id}</span>
-                <span className="op-row-customer">
+                <span className="op-row-customer" style={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <small style={{ color: "#0f766e", fontSize: 10, fontWeight: 800, lineHeight: 1.1 }}>
+                    #{orderCode(o.id)}
+                  </small>
                   <strong>{customer}</strong>
                   <small className="op-row-fulfill">
                     {fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Pickup", "Pickup")}
@@ -511,7 +524,7 @@ export default function OrdersPanel({
                   {fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Pickup", "Pickup")}
                   {fulfillment === "delivery" && deliveryLocation ? ` · ${deliveryLocation}` : ""}
                 </div>
-                <div className="op-row-meta">
+                <div className="op-row-meta" style={{ flex: "none", marginLeft: "auto" }}>
                   <strong>{Number(o.total).toLocaleString()} TZS</strong>
                   <span>{formatDate(o.created_at)}</span>
                 </div>
@@ -561,7 +574,7 @@ export default function OrdersPanel({
                 <section className="op-order-details">
                   <h3><Package size={20} />{t("Order details", "Maelezo ya oda")}</h3>
                   <div className="op-detail-list">
-                    <div className="op-detail-item"><CreditCard size={19} /><span><small>{t("Payment", "Malipo")}</small><strong>{paymentLabel(paymentStatus)}</strong></span></div>
+                    <div className="op-detail-item"><CreditCard size={19} /><span><small>{t("Payment", "Malipo")}</small><strong>{visiblePaymentStatus === "—" ? "—" : paymentLabel(visiblePaymentStatus)}</strong></span></div>
                     <div className="op-detail-item">{fulfillment === "delivery" ? <Truck size={19} /> : <Package size={19} />}<span><small>{t("Fulfillment", "Namna ya kupokea")}</small><strong>{fulfillment === "delivery" ? t("Delivery", "Delivery") : t("Customer pickup", "Mteja anachukua")}</strong></span></div>
                     {fulfillment === "delivery" && deliveryLocation && <div className="op-detail-item"><MapPin size={19} /><span><small>{t("Delivery location", "Mahali pa delivery")}</small><strong>{deliveryLocation}</strong></span></div>}
                     {customerNote && <div className="op-detail-item"><FileText size={19} /><span><small>{t("Customer note", "Maelezo ya mteja")}</small><strong>{customerNote}</strong></span></div>}
@@ -598,7 +611,7 @@ export default function OrdersPanel({
             <div className="op-modal-head">
               <div>
                 <span>{t("Payment proof", "Uthibitisho wa malipo")}</span>
-                <strong>#{proofOrder.id} · {niceName(proofOrder.customer_name)}</strong>
+                <strong>#{orderCode(proofOrder.id)} · {niceName(proofOrder.customer_name)}</strong>
               </div>
               <button
                 type="button"
@@ -612,7 +625,7 @@ export default function OrdersPanel({
 
             <div className="op-modal-body">
               {proofLoading && (
-                <p className="op-modal-loading">{t("Loading proof...", "Inapakia uthibitisho...")}</p>
+                <SkeletonLoader label={t("Loading proof...", "Inapakia uthibitisho...")} size={28} />
               )}
               {!proofLoading && proofs.length === 0 && (
                 <p className="op-modal-loading">

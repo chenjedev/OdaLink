@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { verifyCheckoutCart } from "../../../../lib/verifyCheckoutCart";
+import SkeletonLoader from "../../../components/SkeletonLoader";
 import {
   checkShopAcceptsOrders,
   createServerOrder,
@@ -159,7 +160,7 @@ export default function PaymentPage() {
     return (
       <main style={styles.page}>
         <div style={styles.card}>
-          <p style={styles.muted}>Loading checkout...</p>
+          <SkeletonLoader label="Loading checkout..." size={42} />
         </div>
       </main>
     );
@@ -278,7 +279,7 @@ export default function PaymentPage() {
                 opacity: !acceptsOrders || submitting ? 0.65 : 1,
               }}
             >
-              {submitting ? "Submitting order..." : "Submit order"}
+              {submitting ? <SkeletonLoader label="Submitting order..." size={20} inline /> : "Submit order"}
             </button>
           </>
         ) : (

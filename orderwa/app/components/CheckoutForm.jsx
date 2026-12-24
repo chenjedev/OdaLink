@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "../../lib/trackEvent";
+import SkeletonLoader from "./SkeletonLoader";
 
 function CheckoutForm({
   cart,
@@ -247,7 +248,7 @@ function CheckoutForm({
           style={{ marginTop: 12 }}
         >
           {loading
-            ? t("Opening checkout...", "Inafungua checkout...")
+            ? <SkeletonLoader label={t("Opening checkout...", "Inafungua checkout...")} size={20} inline />
             : t(
                 `Proceed to checkout - ${Number(cartTotal).toLocaleString()} TZS`,
                 `Endelea na malipo - ${Number(cartTotal).toLocaleString()} TZS`

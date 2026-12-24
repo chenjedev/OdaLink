@@ -7,6 +7,7 @@ import OrdersPanel, {
   niceName,
 } from "../components/dashboard/OrdersPanel";
 import SubscriptionPanel from "../components/dashboard/SubscriptionPanel";
+import SkeletonLoader from "../components/SkeletonLoader";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -508,9 +509,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="oda-dashboard">
-        <p className="p-8 text-center text-slate-500">
-          {t("Loading...", "Inapakia...")}
-        </p>
+        <SkeletonLoader label={t("Loading...", "Inapakia...")} variant="dashboard" />
       </div>
     );
   }

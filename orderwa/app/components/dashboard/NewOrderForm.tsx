@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import SkeletonLoader from "../SkeletonLoader";
 
 type Product = {
   id: number | string;
@@ -290,7 +291,7 @@ export default function NewOrderForm({
           </div>
 
           {loadingProducts ? (
-            <p className="no-hint">Loading products...</p>
+            <SkeletonLoader label="Loading products..." size={22} inline />
           ) : products.length === 0 ? (
             <p className="no-hint">Add active products before creating an order.</p>
           ) : (
@@ -360,7 +361,7 @@ export default function NewOrderForm({
               className="no-submit"
               disabled={saving || loadingProducts || products.length === 0}
             >
-              {saving ? "Creating order..." : "Create order"}
+              {saving ? <SkeletonLoader label="Creating order..." size={20} inline /> : "Create order"}
             </button>
           </div>
         </form>

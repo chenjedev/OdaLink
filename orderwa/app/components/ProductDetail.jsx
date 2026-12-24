@@ -192,7 +192,7 @@ export default function ProductDetail({
                 ? t("Orders unavailable", "Oda hazipokelewi")
                 : soldOut
                   ? t("Out of stock", "Bidhaa imeisha")
-                  : t("Add to cart", "Weka kwenye kikapu")}
+                  : t("Add to cart", "Ongeza")}
             </button>
           </div>
 

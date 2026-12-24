@@ -9,10 +9,10 @@ import {
   ShieldCheck,
   AlertCircle,
   CheckCircle2,
-  LoaderCircle,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import OtpInput from './OtpInput'
+import SkeletonLoader from './SkeletonLoader'
 
 const cleanEmail = (email) => email.trim().toLowerCase()
 
@@ -451,12 +451,13 @@ router.refresh()
           disabled={!canSubmit || isSubmitting}
         >
           {isSubmitting ? (
-            <>
-              <LoaderCircle className="auth-spinner" aria-hidden="true" />
-              {mode === 'verify'
+            <SkeletonLoader
+              label={mode === 'verify'
                 ? t('Verifying...', 'Inathibitisha...')
                 : t('Sending code...', 'Inatuma namba...')}
-            </>
+              size={20}
+              inline
+            />
           ) : mode === 'verify' ? (
             t('Verify', 'Thibitisha')
           ) : (

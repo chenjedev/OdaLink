@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { submitOrderPayment } from "../../../lib/clientCheckout";
+import SkeletonLoader from "../../components/SkeletonLoader";
 
 const STEPS = [
   {key: "order_placed", label: "Order placed", labelSw: "Oda imewekwa"},
@@ -142,7 +143,7 @@ export default function OrderStatusPage() {
             />
           </label>
           <button type="submit" disabled={loading}>
-            {loading ? t("Loading...", "Inapakia...") : t("Check status", "Angalia hali")}
+            {loading ? <SkeletonLoader label={t("Loading...", "Inapakia...")} size={19} inline /> : t("Check status", "Angalia hali")}
           </button>
         </form>
 

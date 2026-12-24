@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import SkeletonLoader from "../SkeletonLoader";
 
 type Shop = {
   id: string;
@@ -819,11 +820,7 @@ export default function ShopSettings({
   }
 
   if (loading) {
-    return (
-      <div style={{ padding: 12 }}>
-        {t("Loading settings...", "Inapakia mipangilio...")}
-      </div>
-    );
+    return <SkeletonLoader label={t("Loading settings...", "Inapakia mipangilio...")} size={42} />;
   }
 
   if (!shop) {
@@ -908,7 +905,7 @@ export default function ShopSettings({
           style={{ marginTop: 8 }}
         >
           {saving && !sheet
-            ? t("Saving...", "Inahifadhi...")
+            ? <SkeletonLoader label={t("Saving...", "Inahifadhi...")} size={20} inline />
             : t("Save shop settings", "Hifadhi mipangilio ya duka")}
         </button>
       </form>
@@ -1213,7 +1210,7 @@ export default function ShopSettings({
                 disabled={saving || !paymentFormValid}
               >
                 {saving
-                  ? t("Saving...", "Inahifadhi...")
+                  ? <SkeletonLoader label={t("Saving...", "Inahifadhi...")} size={20} inline />
                   : editingId
                     ? t("Update method", "Sasisha njia")
                     : t("Save", "Hifadhi")}

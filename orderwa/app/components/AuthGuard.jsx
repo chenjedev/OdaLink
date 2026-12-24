@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import SkeletonLoader from "./SkeletonLoader";
 
 
 export default function AuthGuard({ children }) {
@@ -16,6 +17,6 @@ export default function AuthGuard({ children }) {
              });
         }, [router]);
 
-    if (!checked) return <p> Loading..</p> ;
+    if (!checked) return <SkeletonLoader label="Loading..." size={42} />;
    return children;
 }

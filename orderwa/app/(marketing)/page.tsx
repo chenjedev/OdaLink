@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SiteHeader, SiteFooter } from "../components/SiteLayout";
+import SkeletonLoader from "../components/SkeletonLoader";
 import { supabase } from "@/lib/supabase";
 import {
   ArrowRight,
@@ -360,9 +361,7 @@ function PricingSection() {
   }, []);
 
   const monthlyLabel =
-    loading
-      ? "Loading..."
-      : failed || price === null
+    failed || price === null
         ? "Price temporarily unavailable"
         : formatTzs(price);
 
@@ -417,7 +416,9 @@ function PricingSection() {
 
           <p className="feature-label">MONTHLY</p>
           <h3>Monthly</h3>
-          <p className="pricing-price" aria-live="polite">{monthlyLabel}</p>
+          <p className="pricing-price" aria-live="polite">
+            {loading ? <SkeletonLoader label="Loading price..." size={22} inline /> : monthlyLabel}
+          </p>
           <p className="pricing-description">Keep your store running every month.</p>
 
           <ul className="pricing-list">

@@ -486,7 +486,7 @@ function ProductList({ products = [], productsError = null, shopSlug, shopId, sh
                         ? t("Max in cart", "Umefikia kiwango cha juu")
                         : inCart > 0
                         ? t(`Add more - ${inCart}`, `Ongeza zaidi - ${inCart}`)
-                        : t("Add To Cart", "Weka kwenye kikapu")}
+                        : t("Add To Cart", "Ongeza")}
                     </button>
                   </div>
                 );

@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { Copy, CheckCircle2, AlertCircle, Clock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import SkeletonLoader from "../SkeletonLoader";
 
 type PaymentSettings = {
   lipa_number: string;
@@ -176,7 +177,7 @@ export default function SubscriptionPanel({ shopId, shopName, disabled = false }
   }
 
   if (loading) {
-    return <p className="dashboard-muted-copy">Loading subscription...</p>;
+    return <SkeletonLoader label="Loading subscription..." size={42} />;
   }
 
   if (error) {
@@ -328,7 +329,7 @@ export default function SubscriptionPanel({ shopId, shopName, disabled = false }
             disabled={submitting || !settings}
             style={{ width: "fit-content", opacity: submitting || !settings ? 0.7 : 1 }}
           >
-            {submitting ? "Submitting..." : "Submit payment"}
+            {submitting ? <SkeletonLoader label="Submitting..." size={20} inline /> : "Submit payment"}
           </button>
         </form>
       </section>

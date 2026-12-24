@@ -1,11 +1,12 @@
-﻿'use client'
+'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
+import SkeletonLoader from '../components/SkeletonLoader'
 import {
   LayoutDashboard, Store, Bell, Link2, Settings, Menu, X, Search,
-  CheckCircle2, AlertCircle, Power, Plus, CreditCard, LoaderCircle, ShoppingBag,
+  CheckCircle2, AlertCircle, Power, Plus, CreditCard, ShoppingBag,
   Activity, Clock3, LogOut, Copy, Send, ExternalLink, UserPlus, CalendarX2, PackageOpen,
   Wallet, History, Download, Database, Eye, RefreshCw, TrendingDown, StickyNote, Target, MoreHorizontal, PanelLeftClose, PanelLeftOpen,
   Pencil, Trash2,
@@ -1489,7 +1490,7 @@ const HEALTH = {
 /* Vipengele vidogo                                                     */
 /* ------------------------------------------------------------------ */
 function Spinner() {
-  return <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+  return <SkeletonLoader label="" size={16} inline />
 }
 
 function StatusBadge({ status }) {
@@ -1570,7 +1571,7 @@ function MiniBars({ data, labelFor, unit, loadingText }) {
   const [hover, setHover] = useState(null)
 
   if (!data || data.length === 0) {
-    return <div className="flex h-40 items-center justify-center text-xs text-slate-400">{loadingText}</div>
+    return <div className="flex h-40 items-center justify-center"><SkeletonLoader label={loadingText} size={30} variant="chart" /></div>
   }
 
   const max = Math.max(1, ...data.map((d) => d.value))
@@ -2597,14 +2598,8 @@ export default function AdminPage() {
     return (
       <div className={rootClass}>
         <style>{CSS}</style>
-        <div className="mx-auto max-w-5xl space-y-4 p-6">
-          <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-200" />
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-100" />
-            ))}
-          </div>
-          <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+        <div className="mx-auto flex min-h-[70vh] max-w-5xl items-center justify-center p-6">
+          <SkeletonLoader label={lang === 'sw' ? 'Inapakia...' : 'Loading...'} size={42} />
         </div>
       </div>
     )
@@ -2666,7 +2661,7 @@ export default function AdminPage() {
           </button>
 
           <button type="button" onClick={refreshAll} aria-label={t('refresh')} className="odl-tap flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-            <RefreshCw size={19} className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
+            {refreshing ? <SkeletonLoader label="" size={19} inline className="icon-only" /> : <RefreshCw size={19} />}
           </button>
 
           <button type="button" onClick={() => selectView('notifications')} aria-label={t('bell_label', { n: notifications.length })} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-slate-600 text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -3530,7 +3525,7 @@ export default function AdminPage() {
                   </ActionButton>
                 </div>
                 {detailLoading && !detail ? (
-                  <p className="mt-3 text-xs text-slate-400">{t('d_loading')}</p>
+                  <div className="mt-3"><SkeletonLoader label={t('d_loading')} size={18} inline /></div>
                 ) : (detail?.notes || []).length === 0 ? (
                   <p className="mt-3 text-xs text-slate-400">{t('d_no_notes')}</p>
                 ) : (

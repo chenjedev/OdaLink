@@ -2,6 +2,8 @@
 
 import { useState, useEffect, FormEvent, ChangeEvent } from "react";
 import { supabase } from "../../../lib/supabase";
+import { X } from "lucide-react";
+import SkeletonLoader from "../SkeletonLoader";
 
 const BUCKET = "product-images";
 const MAX_PICK_BYTES = 15 * 1024 * 1024; // refuse huge files before processing
@@ -75,28 +77,28 @@ const styles = `
 .ap-dialog {
   width: 100%;
   max-width: 480px;
-  max-height: 92vh;
-  max-height: 92dvh;
+  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
   background: #fff;
-  border-radius: 20px 20px 0 0;
-  padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0;
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   color: #0f172a;
 }
 @media (min-width: 640px) {
   .ap-overlay { align-items: center; padding: 16px; }
-  .ap-dialog { border-radius: 18px; padding: 24px; }
+  .ap-dialog { border-radius: 16px; padding: 20px; }
 }
 .ap-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
-.ap-header h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.ap-header h2 { margin: 0; font-size: 19px; font-weight: 700; }
 .ap-close {
   flex: none;
   width: 36px;
@@ -108,11 +110,11 @@ const styles = `
   font-size: 16px;
   cursor: pointer;
 }
-.ap-field { margin-bottom: 16px; }
+.ap-field { min-width: 0; margin-bottom: 11px; }
 .ap-field label {
   display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
+  margin-bottom: 5px;
+  font-size: 13px;
   font-weight: 600;
   color: #334155;
 }
@@ -120,7 +122,8 @@ const styles = `
 .ap-field input[type="number"] {
   width: 100%;
   box-sizing: border-box;
-  padding: 12px 14px;
+  min-height: 44px;
+  padding: 10px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #fff;
@@ -135,35 +138,42 @@ const styles = `
 .ap-field input[type="file"] {
   width: 100%;
   box-sizing: border-box;
-  padding: 10px;
+  min-height: 40px;
+  padding: 8px;
   border: 1px dashed #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
-  font-size: 14px;
+  font-size: 12px;
 }
 .ap-preview {
   display: block;
-  margin-top: 10px;
+  margin-top: 8px;
   width: 100%;
-  max-height: 200px;
+  max-height: 140px;
   object-fit: contain;
   border-radius: 10px;
   background: #f8fafc;
 }
 .ap-link-danger {
   display: block;
-  margin-top: 8px;
+  margin-top: 5px;
   padding: 0;
   border: 0;
   background: none;
   color: #dc2626;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .ap-error { margin: 0 0 14px; color: #dc2626; font-size: 14px; }
 .ap-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 14px;
+  margin-top: 3px;
+  padding: 12px;
   border: 0;
   border-radius: 12px;
   background: #0f766e;
@@ -185,6 +195,7 @@ const styles = `
   font-weight: 600;
   cursor: pointer;
 }
+.ap-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ap-delete:disabled { opacity: 0.6; }
 .ap-row {
   display: flex;
@@ -427,7 +438,7 @@ export default function AddProduct({
               onClick={finish}
               aria-label="Close"
             >
-              ✕
+              <X size={19} />
             </button>
           </div>
 
@@ -505,30 +516,32 @@ export default function AddProduct({
             />
           </div>
 
-          <div className="ap-field">
-            <label>Price (TZS)</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              placeholder="eg. 25000"
-              value={price}
-              min={1}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-            />
-          </div>
+          <div className="ap-field-grid">
+            <div className="ap-field">
+              <label>Price (TZS)</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="eg. 25000"
+                value={price}
+                min={1}
+                onChange={(e) => setPrice(e.target.value)}
+                required
+              />
+            </div>
 
-          <div className="ap-field">
-            <label>Stock</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              placeholder="eg. 20"
-              value={stock}
-              min={0}
-              onChange={(e) => setStock(e.target.value)}
-              required
-            />
+            <div className="ap-field">
+              <label>Stock</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="eg. 20"
+                value={stock}
+                min={0}
+                onChange={(e) => setStock(e.target.value)}
+                required
+              />
+            </div>
           </div>
 
           <div className="ap-field">
@@ -562,7 +575,7 @@ export default function AddProduct({
             className="ap-save"
             disabled={isInvalid || loading}
           >
-            {loading ? "Saving..." : editing ? "Save changes" : "Save"}
+            {loading ? <SkeletonLoader label="Saving..." size={20} inline /> : editing ? "Save changes" : "Save"}
           </button>
 
           {editing && (

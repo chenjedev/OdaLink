@@ -8,11 +8,11 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  LoaderCircle,
   LockKeyhole,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { SiteHeader, SiteFooter } from "../components/SiteLayout";
+import SkeletonLoader from "../components/SkeletonLoader";
 
 type Lang = "en" | "sw";
 
@@ -159,9 +159,6 @@ const styles = `
 .rp-card .rp-submit:hover:not(:disabled) { background: var(--oda-green-deep, #066b64); }
 .rp-card .rp-submit:disabled { opacity: 0.45; cursor: not-allowed; }
 .rp-card .rp-submit svg { width: 18px; height: 18px; }
-
-.rp-spin { animation: rp-spin 0.9s linear infinite; }
-@keyframes rp-spin { to { transform: rotate(360deg); } }
 
 .rp-helper {
   margin: 12px 0 0;
@@ -436,10 +433,7 @@ export default function ResetPasswordPage() {
                 disabled={!canSubmit || saving}
               >
                 {saving ? (
-                  <>
-                    <LoaderCircle className="rp-spin" aria-hidden="true" />
-                    {t("Saving...", "Inahifadhi...")}
-                  </>
+                  <SkeletonLoader label={t("Saving...", "Inahifadhi...")} size={20} inline />
                 ) : (
                   t("Save new password", "Hifadhi nenosiri jipya")
                 )}

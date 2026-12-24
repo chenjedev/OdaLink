@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import SkeletonLoader from "../../../components/SkeletonLoader";
 
 type Settings = {
   lipa_number: string;
@@ -98,7 +99,7 @@ export default function AdminPaymentSettingsPage() {
     setNotice("Payment settings saved.");
   }
 
-  if (loading) return <main style={styles.page}><div style={styles.card}>Loading...</div></main>;
+  if (loading) return <main style={styles.page}><div style={styles.card}><SkeletonLoader label="Loading payment settings..." size={42} /></div></main>;
   if (forbidden) {
     return (
       <main style={styles.page}>
@@ -144,7 +145,7 @@ export default function AdminPaymentSettingsPage() {
           </label>
 
           <button type="submit" style={{ ...styles.button, opacity: saving ? 0.7 : 1 }} disabled={saving}>
-            {saving ? "Saving..." : "Save settings"}
+            {saving ? <SkeletonLoader label="Saving..." size={20} inline /> : "Save settings"}
           </button>
         </form>
       </div>

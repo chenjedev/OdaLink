@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import SkeletonLoader from "../../../components/SkeletonLoader";
 
 type Payment = {
   id: string;
@@ -140,7 +141,7 @@ export default function SubscriptionPaymentsAdminPage() {
   if (loading) {
     return (
       <main style={styles.page}>
-        <div style={styles.card}>Loading subscription payments...</div>
+        <div style={styles.card}><SkeletonLoader label="Loading subscription payments..." size={42} /></div>
       </main>
     );
   }
