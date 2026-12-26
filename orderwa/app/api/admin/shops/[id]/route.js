@@ -14,6 +14,69 @@ function extendedExpiry(...dates) {
   return new Date(base + 30 * DAY).toISOString()
 }
 
+const SHOP_CHILD_TABLES = [
+  'order_payment_proofs',
+  'orders',
+  'shop_payment_methods',
+  'products',
+  'shop_notes',
+  'payments',
+  'subscription_payments',
+  'subscriptions',
+  'store_events',
+]
+
+async function deleteShop(id, adminEmail) {
+  const { data: shop, error: shopError } = await supabaseAdmin
+    .from('shops')
+    .select('id, name, slug, owner_id')
+    .eq('id', id)
+    .single()
+
+  if (shopError || !shop) return { status: 404, body: { error: 'not_found' } }
+
+  for (const table of SHOP_CHILD_TABLES) {
+    const { error } = await supabaseAdmin.from(table).delete().eq('shop_id', id)
+    if (error) console.error(`delete ${table} failed`, error.message)
+  }
+
+  const { data: deleted, error: deleteError } = await supabaseAdmin
+    .from('shops')
+    .delete()
+    .eq('id', id)
+    .select('id')
+
+  if (deleteError) {
+    console.error('delete shop failed', deleteError.message)
+    return { status: 500, body: { error: 'db' } }
+  }
+
+  if (!deleted || deleted.length === 0) {
+    return { status: 404, body: { error: 'not_found' } }
+  }
+
+  const { error: auditError } = await supabaseAdmin.from('admin_audit').insert({
+    admin_email: adminEmail,
+    action: 'delete_shop',
+    shop_id: shop.id,
+    shop_name: shop.name || shop.slug,
+    details: { slug: shop.slug, owner_id: shop.owner_id },
+  })
+  if (auditError) console.error('audit failed', auditError.message)
+
+  revalidateTag('storefront-shops', 'max')
+  return { status: 200, body: { ok: true } }
+}
+
+export async function DELETE(request, { params }) {
+  const admin = await requireAdmin(request)
+  if (!admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+
+  const { id } = await params
+  const result = await deleteShop(id, admin.email)
+  return NextResponse.json(result.body, { status: result.status })
+}
+
 export async function PATCH(request, { params }) {
   // Only admins may use this route
   const admin = await requireAdmin(request)
@@ -53,6 +116,11 @@ export async function PATCH(request, { params }) {
       .from('admin_audit')
       .insert({ admin_email: adminEmail, action, shop_id: shop.id, shop_name: name, details })
     if (error) console.error('audit failed', error.message)
+  }
+
+  if (body.action === 'delete_shop') {
+    const result = await deleteShop(id, adminEmail)
+    return NextResponse.json(result.body, { status: result.status })
   }
 
   // Enable or disable a shop
