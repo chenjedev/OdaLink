@@ -45,61 +45,6 @@ const inputStyle = {
   fontSize: "15px",
 };
 
-// CHANGE 3: slug helpers --------------------------------------------------
-// Names a shop may NOT use as its web address, because they are (or may
-// become) real pages of OdaLink.
-const RESERVED_SLUGS = [
-  "login",
-  "signup",
-  "dashboard",
-  "privacy",
-  "store",
-  "api",
-  "admin",
-  "settings",
-  "reset-password",
-  "terms",
-  "about",
-  "help",
-];
-
-// "Mdudu Fashion!" -> "mdudu-fashion"
-function slugify(name: string) {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 30)
-    .replace(/-+$/g, "");
-
-  if (!base) return "shop";
-  if (RESERVED_SLUGS.includes(base)) return `${base}-shop`;
-  return base;
-}
-
-// Tries "mdudu-fashion", then "mdudu-fashion-2", "-3", ... until a free one.
-async function makeUniqueSlug(name: string) {
-  const base = slugify(name);
-
-  for (let i = 1; i <= 20; i++) {
-    const candidate = i === 1 ? base : `${base}-${i}`;
-
-    const { data, error } = await supabase
-      .from("shops")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle();
-
-    if (error) break;
-    if (!data) return candidate;
-  }
-
-  // Last resort: random ending
-  return `${base}-${Math.random().toString(36).slice(2, 6)}`;
-}
-// -------------------------------------------------------------------------
 
 const styles = `
 .sp-head {
@@ -598,27 +543,46 @@ export default function ShopSettings({
 
     setSaving(true);
 
-    // CHANGE 4: build the slug from the shop name, but ONLY the first time
-    // (when the shop had no name yet). After that the slug never changes,
-    // so links people already shared keep working.
-    const isFirstSetup = !shop.name?.trim();
-    const newSlug = isFirstSetup
-      ? await makeUniqueSlug(name.trim())
-      : shop.slug;
+    const isDefaultSlug = /^shop-[a-z0-9]+(-[a-z0-9]+)?$/i.test(shop.slug || "");
 
-    const { data, error: updateError } = await supabase
-      .from("shops")
-      .update({
-        name: name.trim(),
-        phone: phone.trim(),
-        slug: newSlug,
-      })
-      .eq("id", shop.id)
-      .select("id, name, slug, phone, is_active");
+    let updatedShop: Shop | null = null;
+    let updateError: { code?: string; message: string; details?: string } | null = null;
+
+    if (isDefaultSlug) {
+      const {
+        data: sessionData,
+      } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch("/api/shop/setup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim() }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (res.ok && payload.shop) {
+        updatedShop = payload.shop as Shop;
+      } else {
+        updateError = {
+          message: payload.error || `Setup failed (${res.status})`,
+        };
+      }
+    } else {
+      let data: Shop[] | null = null;
+      ({ data, error: updateError } = await supabase
+        .from("shops")
+        .update({ name: name.trim(), phone: phone.trim() })
+        .eq("id", shop.id)
+        .select("id, name, slug, phone, is_active"));
+      updatedShop = data?.[0] as Shop | undefined ?? null;
+    }
 
     setSaving(false);
 
     if (updateError) {
+      console.error(updateError.code, updateError.message, updateError.details);
       console.error("Update shop failed:", updateError.message);
       setError(
         t(
@@ -629,7 +593,7 @@ export default function ShopSettings({
       return;
     }
 
-    if (!data || data.length === 0) {
+    if (!updatedShop) {
       setError(
         t(
           "No changes were saved. Check your shop update permissions.",
@@ -639,7 +603,7 @@ export default function ShopSettings({
       return;
     }
 
-    const updated = data[0] as Shop;
+    const updated = updatedShop;
     setShop(updated);
     setName(updated.name);
     setPhone(updated.phone ?? "");

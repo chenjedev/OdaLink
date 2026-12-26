@@ -1858,7 +1858,7 @@ function Sidebar({ view, onSelect, notifCount, onClose, onLogo, onToggleCollapse
   )
 }
 
-function ShopActions({ shop, busy, onToggle, onAction, onPay, onOpen, t }) {
+function ShopActions({ shop, busy, onToggle, onAction, onPay, onOpen, onDelete, t }) {
   const locked = !!busy
   const is = (key) => busy?.id === shop.id && busy.key === key
   const [menuOpen, setMenuOpen] = useState(false)
@@ -1905,6 +1905,12 @@ function ShopActions({ shop, busy, onToggle, onAction, onPay, onOpen, t }) {
             {is('set_plan') ? <Spinner /> : <CreditCard size={15} />}
             {t('a_paid')}
           </button>
+          {onDelete && (
+            <button type="button" disabled={locked} onClick={() => { setMenuOpen(false); onDelete(shop) }} className="odl-shop-menu-danger">
+              <Trash2 size={15} />
+              {t('a_delete')}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1940,6 +1946,8 @@ export default function AdminPage() {
   const [activeFilter, setActiveFilter] = useState('all')
   const [shopPage, setShopPage] = useState(1)
   const [confirmShop, setConfirmShop] = useState(null)
+  const [deleteShopTarget, setDeleteShopTarget] = useState(null)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [toast, setToast] = useState(null)
   const [confetti, setConfetti] = useState([])
   const [quipIndex] = useState(() => Math.floor(Math.random() * 5))
@@ -2150,13 +2158,14 @@ export default function AdminPage() {
   }, [])
 
   useEffect(() => {
-    if (!confirmShop && !menuOpen && !drawerId && !payShop) return
+    if (!confirmShop && !deleteShopTarget && !menuOpen && !drawerId && !payShop) return
 
     if (confirmShop) cancelRef.current?.focus()
 
     function onKey(event) {
       if (event.key !== 'Escape') return
-      if (payShop) setPayShop(null)
+      if (deleteShopTarget) setDeleteShopTarget(null)
+      else if (payShop) setPayShop(null)
       else if (confirmShop) setConfirmShop(null)
       else if (drawerId) setDrawerId(null)
       else setMenuOpen(false)
@@ -2164,7 +2173,7 @@ export default function AdminPage() {
 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [confirmShop, menuOpen, drawerId, payShop])
+  }, [confirmShop, deleteShopTarget, menuOpen, drawerId, payShop])
 
   function changeLang(code) {
     setLang(code)
@@ -2256,6 +2265,8 @@ export default function AdminPage() {
           notify('success', t('toast_extend'))
         } else if (payload.action === 'add_note') {
           notify('success', t('toast_note'))
+        } else if (payload.action === 'delete_shop') {
+          notify('success', t('toast_deleted'))
         } else {
           notify('success', t(payload.value ? 'toast_enabled' : 'toast_disabled'))
         }
@@ -2285,6 +2296,21 @@ export default function AdminPage() {
     const { shop, next } = confirmShop
     setConfirmShop(null)
     act(shop.id, { action: 'set_active', value: next })
+  }
+
+  function openDeleteShop(shop) {
+    setDeleteShopTarget(shop)
+    setDeleteConfirmText('')
+  }
+
+  async function confirmDeleteShop() {
+    if (!deleteShopTarget) return
+    if (deleteConfirmText.trim() !== shopName(deleteShopTarget)) return
+    const id = deleteShopTarget.id
+    setDeleteShopTarget(null)
+    setDeleteConfirmText('')
+    const ok = await act(id, { action: 'delete_shop' })
+    if (ok && drawerId === id) setDrawerId(null)
   }
 
   function openPay(shop) {
@@ -2582,6 +2608,7 @@ export default function AdminPage() {
     if (entry.action === 'extend_30') return t('act_extend')
     if (entry.action === 'set_plan') return t('act_payment', { amount: fmtMoney(d.amount) })
     if (entry.action === 'add_note') return t('act_note')
+    if (entry.action === 'delete_shop') return t('act_delete')
     if (entry.action === 'review_order_payment') {
       const key = d.decision === 'approve' ? 'act_review_approve' : 'act_review_reject'
       return t(key, { order: String(d.order_id || '').slice(0, 8) })
@@ -2589,7 +2616,7 @@ export default function AdminPage() {
     return entry.action
   }
 
-  const auditIcon = (action) => (action === 'set_plan' ? CreditCard : action === 'extend_30' ? Plus : action === 'add_note' ? StickyNote : action === 'review_order_payment' ? CheckCircle2 : Power)
+  const auditIcon = (action) => (action === 'set_plan' ? CreditCard : action === 'extend_30' ? Plus : action === 'add_note' ? StickyNote : action === 'review_order_payment' ? CheckCircle2 : action === 'delete_shop' ? Trash2 : Power)
 
   const hour = new Date(now).getHours()
   const greeting = t(hour < 12 ? 'g_morning' : hour < 17 ? 'g_afternoon' : hour < 21 ? 'g_evening' : 'g_night')
@@ -2941,7 +2968,7 @@ export default function AdminPage() {
                           <div><p className="text-slate-400">{t('m_expiry')}</p><p className="mt-1 text-sm font-bold text-slate-900">{shop.dateText}</p></div>
                           <div><p className="text-slate-400">{t('th_status')}</p><p className={`mt-1 text-sm font-bold ${shop.expiry.expired ? 'text-red-600' : shop.status.type === 'expiring' ? 'text-amber-600' : 'text-emerald-700'}`}>{shop.expiry.label}</p></div>
                         </div>
-                        <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
+                        <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} onDelete={openDeleteShop} t={t} />
                       </article>
                     ))}
                   </div>
@@ -2983,7 +3010,7 @@ export default function AdminPage() {
                             </td>
                             <td className="px-4 py-4"><StatusBadge status={shop.status} /></td>
                             <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
-                              <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} t={t} />
+                              <ShopActions shop={shop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onOpen={openShop} onDelete={openDeleteShop} t={t} />
                             </td>
                           </tr>
                         ))}
@@ -3298,6 +3325,7 @@ export default function AdminPage() {
                   <option value="extend_30">+30 days</option>
                   <option value="add_note">Note</option>
                   <option value="review_order_payment">Payment review</option>
+                  <option value="delete_shop">{t('a_delete')}</option>
                 </select>
               </div>
               {filteredAudit.length === 0 ? (
@@ -3499,7 +3527,7 @@ export default function AdminPage() {
                 <strong>{fmtDate(drawerShop.created_at, lang)}</strong>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <ShopActions shop={drawerShop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} t={t} />
+                <ShopActions shop={drawerShop} busy={busy} onToggle={toggleActive} onAction={act} onPay={openPay} onDelete={openDeleteShop} t={t} />
                 {waLink(drawerShop.phone, '') && (
                   <a href={waLink(drawerShop.phone, '')} target="_blank" rel="noopener noreferrer" className={`${btnBase} ${btnVariants.secondary}`}>
                     <Send size={14} />
@@ -3640,6 +3668,37 @@ export default function AdminPage() {
               </button>
               <button type="button" onClick={confirmToggle} className={`odl-tap min-h-11 rounded-xl px-5 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${confirmShop.next ? 'bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500' : 'bg-red-600 hover:bg-red-700 focus-visible:ring-red-500'}`}>
                 {t(confirmShop.next ? 'm_yes_en' : 'm_yes_dis')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal ya kufuta duka kabisa */}
+      {deleteShopTarget && (
+        <div
+          className="fixed inset-0 z-[55] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDeleteShopTarget(null)
+          }}
+        >
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-shop-title" aria-describedby="delete-shop-description" className="odl-pop w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <Trash2 size={23} />
+            </div>
+            <h2 id="delete-shop-title" className="mt-5 text-xl font-bold">{t('m_del_t')}</h2>
+            <p id="delete-shop-description" className="mt-2 text-sm leading-6 text-slate-500">{t('m_del_d', { name: shopName(deleteShopTarget) })}</p>
+            <label className="mt-5 block">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t('m_del_confirm', { name: shopName(deleteShopTarget) })}</span>
+              <input autoFocus value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} placeholder={shopName(deleteShopTarget)} className={inputClass} />
+            </label>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setDeleteShopTarget(null)} className="odl-tap min-h-11 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                {t('m_cancel')}
+              </button>
+              <button type="button" disabled={!!busy || deleteConfirmText.trim() !== shopName(deleteShopTarget)} onClick={confirmDeleteShop} className="odl-tap inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50">
+                {busy?.key === 'delete_shop' && <Spinner />}
+                {t('m_yes_del')}
               </button>
             </div>
           </div>

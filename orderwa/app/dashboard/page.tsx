@@ -34,6 +34,8 @@ type Shop = {
   slug: string;
   phone: string | null;
   is_active: boolean | null;
+  expires_at?: string | null;
+  created_at?: string | null;
 };
 
 type Product = {
@@ -135,6 +137,7 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState("");
   const [paidUntil, setPaidUntil] = useState<string | null>(null);
   const [ordersVersion, setOrdersVersion] = useState(0);
+  const [nowMs] = useState<number>(() => Date.now());
 
   const t = (en: string, sw: string) => (lang === "en" ? en : sw);
 
@@ -246,36 +249,66 @@ export default function DashboardPage() {
         // CHANGE 2a: also read "phone"
         const { data: shopData, error: shopError } = await supabase
           .from("shops")
-          .select("id, name, slug, phone, is_active")
+          .select("id, name, slug, phone, is_active, expires_at, created_at")
           .eq("owner_id", user.id)
           .maybeSingle();
 
         if (shopError) throw shopError;
+        let resolvedShop = (shopData as Shop | null) ?? null;
+
+        // First-time login: create a shop row so the seller can complete setup.
+        if (!resolvedShop) {
+          const base = `shop-${user.id.replace(/-/g, "").slice(0, 8)}`;
+          let created: Shop | null = null;
+          for (let i = 0; i < 4; i++) {
+            const slug = i === 0 ? base : `${base}-${i + 1}`;
+            const { data, error: createErr } = await supabase
+              .from("shops")
+              .insert({ id: user.id, owner_id: user.id, name: "", slug, phone: null })
+              .select("id, name, slug, phone, is_active, expires_at, created_at")
+              .maybeSingle();
+            if (!createErr && data) {
+              created = data as Shop;
+              break;
+            }
+            if (createErr) console.error("Create shop failed:", createErr.code, createErr.message, createErr.details);
+          }
+          if (!created) {
+            const { data: retry } = await supabase
+              .from("shops")
+              .select("id, name, slug, phone, is_active, expires_at, created_at")
+              .eq("owner_id", user.id)
+              .maybeSingle();
+            created = (retry as Shop | null) ?? null;
+          }
+          resolvedShop = created;
+        }
+
         if (!mounted) return;
 
-        setShop(shopData as Shop | null);
+        setShop(resolvedShop);
 
         // CHANGE 2b: new user with an incomplete shop -> open Settings first
-        if (shopData && (!shopData.name?.trim() || !shopData.phone?.trim())) {
+        if (resolvedShop && (!resolvedShop.name?.trim() || !resolvedShop.phone?.trim())) {
           setActiveTab("settings");
         }
 
-        if (shopData) {
+        if (resolvedShop) {
           const [productsResult, subResult] = await Promise.all([
             supabase
               .from("products")
               .select("*")
-              .eq("shop_id", shopData.id)
+              .eq("shop_id", resolvedShop.id)
               .or("is_active.is.null,is_active.eq.true")
               .order("id"),
             supabase
               .from("subscriptions")
               .select("paid_until")
-              .eq("shop_id", shopData.id)
+              .eq("shop_id", resolvedShop.id)
               .maybeSingle(),
           ]);
 
-          await loadOrders(shopData.id);
+          await loadOrders(resolvedShop.id);
 
           if (!mounted) return;
 
@@ -292,17 +325,17 @@ export default function DashboardPage() {
           }
 
           channel = supabase
-            .channel(`dashboard-orders-${shopData.id}`)
+            .channel(`dashboard-orders-${resolvedShop.id}`)
             .on(
               "postgres_changes",
               {
                 event: "*",
                 schema: "public",
                 table: "orders",
-                filter: `shop_id=eq.${shopData.id}`,
+                filter: `shop_id=eq.${resolvedShop.id}`,
               },
               () => {
-                void loadOrders(shopData.id);
+                void loadOrders(resolvedShop.id);
               }
             )
             .subscribe();
@@ -380,11 +413,12 @@ export default function DashboardPage() {
     (product) => (product.stock ?? 0) <= 4
   ).length;
 
-  const subscriptionDaysLeft = paidUntil
-    ? Math.ceil((new Date(paidUntil).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
+  const accessUntilValue = paidUntil ?? shop?.expires_at ?? null;
+  const subscriptionDaysLeft = accessUntilValue && nowMs
+    ? Math.ceil((new Date(accessUntilValue).getTime() - nowMs) / (1000 * 60 * 60 * 24))
     : null;
   const showSubscriptionBanner =
-    !needsSetup && (subscriptionDaysLeft === null || subscriptionDaysLeft <= 5);
+    !!shop && !needsSetup && subscriptionDaysLeft !== null && subscriptionDaysLeft <= 5;
 
   // Today as YYYY-MM-DD in the phone's local time
   const todayStr = new Date().toLocaleDateString("en-CA");
